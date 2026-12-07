@@ -393,6 +393,81 @@ class AppStrings {
             'a':
                 'Enable "Field Work Check-In" only when visiting a client or working off-site outside your assigned branch geofence radius.',
           },
+          {
+            'q': 'How do I update the Android app to a newer version?',
+            'a':
+                'GeoPlus checks for updates automatically when opened. When a dialog appears, tap "Update Now" to download and install the newest APK directly.',
+          },
+        ];
+
+  String get userManualHeader => isMy
+      ? 'အသုံးပြုနည်း လမ်းညွှန် အပြည့်အစုံ'
+      : 'Complete Employee User Manual';
+
+  List<Map<String, String>> get manualChapters => isMy
+      ? const [
+          {
+            'title': '၁။ အကောင့်ဝင်ခြင်း နှင့် ဖုန်း ၁ လုံး စည်းကမ်း',
+            'body':
+                'HR မှပေးသော အီးမေးလ်နှင့် စကားဝှက်ဖြင့် ဝင်ရောက်ပါ။ စတင်ဝင်သည့်ဖုန်းနှင့် အကောင့်ကို အလိုအလျောက် ချိတ်ဆက်ပေးမည်ဖြစ်ပြီး ဖုန်းအသစ်ပြောင်းပါက HR ထံ "Reset Device" တောင်းဆိုပါ။',
+          },
+          {
+            'title': '၂။ နေ့စဉ် Check-In / Check-Out (GPS + Selfie)',
+            'body':
+                'ရုံးသတ်မှတ်မီတာအတွင်း GPS ချိန်ပြီး Front Camera ဖြင့် တိုက်ရိုက် Selfie ရိုက်ကူး၍ Check-In ဝင်ပါ။ အလုပ်ဆင်းချိန်တွင် Check-Out နှိပ်ရန် မမေ့ပါနှင့်။',
+          },
+          {
+            'title': '၃။ ပြင်ပတာဝန် (Field Work Mode)',
+            'body':
+                'Customer ထံ သွားရောက်ခြင်း (သို့) ရုံးပြင်ပတာဝန်ကျချိန်တွင် "Field Work Check-In" ခလုတ်ကို ဖွင့်ပြီး Check-In ဝင်နိုင်ပါသည်။',
+          },
+          {
+            'title': '၄။ ခွင့်၊ အချိန်ပို (OT) နှင့် မေ့လျော့မှု ပြင်ဆင်ချက်',
+            'body':
+                'Leaves တက်ဘ်တွင် ခွင့်လက်ကျန်များကို စစ်ဆေး၍ ခွင့်တိုင်နိုင်ပါသည်။ Home မျက်နှာပြင်ရှိ OT နှင့် Missed Punch ခလုတ်များမှလည်း အချိန်ပိုနှင့် မေ့လျော့မှုများ တင်ပြနိုင်ပါသည်။',
+          },
+          {
+            'title': '၅။ ရုံးသတင်း၊ စည်းကမ်း၊ ပိတ်ရက် နှင့် ဝန်ထမ်းကတ်',
+            'body':
+                'HR ကြေညာချက်များ၊ ရုံးစည်းကမ်းများ၊ မြန်မာရုံးပိတ်ရက်များ၊ လုပ်ဖော်ကိုင်ဖက်ဖုန်းနံပါတ်များ နှင့် ဒစ်ဂျစ်တယ် ID Card ကို Profile နှင့် Home မှတစ်ဆင့် ကြည့်ရှုနိုင်ပါသည်။',
+          },
+          {
+            'title': '၆။ ဗားရှင်းအသစ် In-App Update ပြုလုပ်ခြင်း',
+            'body':
+                'GeoPlus ဗားရှင်းအသစ်ထွက်တိုင်း အက်ပ်ဖွင့်ချိန်တွင် Update Dialog ပြသပေးပါမည်။ "ယခု အပ်ဒိတ်လုပ်မည်" ကို နှိပ်၍ တိုက်ရိုက်ဒေါင်းလုဒ်ဆွဲ တပ်ဆင်နိုင်ပါသည်။',
+          },
+        ]
+      : const [
+          {
+            'title': '1. Sign In & 1-Phone Security Rule',
+            'body':
+                'Log in using the work email and password from your HR team. Your account locks to this physical phone on first login. Ask HR for "Reset Device" if you change phones.',
+          },
+          {
+            'title': '2. Daily Check-In & Check-Out (GPS + Selfie)',
+            'body':
+                'Make sure GPS is turned on inside your office radius, take a live front-camera selfie, and tap "Check In". Remember to tap "Check Out" at the end of your shift.',
+          },
+          {
+            'title': '3. Off-Site Work (Field Work Toggle)',
+            'body':
+                'Turn on the "Field Work Check-In" switch only when visiting clients or working away from your assigned office branch.',
+          },
+          {
+            'title': '4. Leave Balances, Overtime & Missed Punch',
+            'body':
+                'View remaining Casual and Medical leave days and submit Leave requests from the Leaves tab. Use OT and Missed Punch buttons on Home to request overtime or fix forgotten punches.',
+          },
+          {
+            'title': '5. Company News, Rules, Holidays & Digital ID',
+            'body':
+                'Read pinned announcements, HR policies, Myanmar public holidays, coworker contacts, and your QR Digital Employee ID card anytime in the app.',
+          },
+          {
+            'title': '6. Built-In App Updates',
+            'body':
+                'When a new GeoPlus Android release is published, the app prompts you automatically at startup—just tap "Update Now" to download and install cleanly.',
+          },
         ];
 
   // In-App Update Dialog

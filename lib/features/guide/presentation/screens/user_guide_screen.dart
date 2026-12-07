@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/providers/locale_provider.dart';
+import '../../../../core/widgets/language_toggle_button.dart';
 import 'onboarding_walkthrough_screen.dart';
 
 class UserGuideScreen extends ConsumerWidget {
@@ -11,7 +12,7 @@ class UserGuideScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(localeProvider);
     final s = AppStrings.of(lang);
-    final steps = s.walkthroughSteps;
+    final chapters = s.manualChapters;
     final faqs = s.guideFaqs;
 
     return Scaffold(
@@ -20,6 +21,12 @@ class UserGuideScreen extends ConsumerWidget {
         title: Text(s.userGuideAndFaq),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: LanguageToggleButton(compact: true),
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -44,7 +51,7 @@ class UserGuideScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        s.userGuideAndFaq,
+                        s.userManualHeader,
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 15,
@@ -82,8 +89,8 @@ class UserGuideScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          ...List.generate(steps.length, (i) {
-            final step = steps[i];
+          ...List.generate(chapters.length, (i) {
+            final chapter = chapters[i];
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Card(
@@ -116,7 +123,7 @@ class UserGuideScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              step['title'] ?? '',
+                              chapter['title'] ?? '',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 14,
@@ -125,7 +132,7 @@ class UserGuideScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              step['body'] ?? '',
+                              chapter['body'] ?? '',
                               style: const TextStyle(
                                 fontSize: 13,
                                 color: Color(0xFF475569),
