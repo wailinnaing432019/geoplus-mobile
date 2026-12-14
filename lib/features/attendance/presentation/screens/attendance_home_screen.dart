@@ -33,7 +33,9 @@ class AttendanceHomeScreen extends ConsumerWidget {
       selfie = await picker.pickImage(
         source: ImageSource.camera,
         preferredCameraDevice: CameraDevice.front,
-        imageQuality: 80,
+        maxWidth: 1080,
+        maxHeight: 1080,
+        imageQuality: 75,
       );
     } catch (_) {
       if (context.mounted) {

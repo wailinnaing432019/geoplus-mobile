@@ -29,8 +29,14 @@ class ApiException implements Exception {
     final statusCode = response?.statusCode;
     final body = response?.data;
 
-    String message = 'An unexpected server error occurred.';
-    String? errorCode;
+    String message = statusCode == 413
+        ? 'Uploaded image is too large for the server (HTTP 413).'
+        : (statusCode == 502 || statusCode == 503 || statusCode == 504)
+            ? 'Server is temporarily unavailable (HTTP $statusCode). Please try again.'
+            : statusCode != null
+                ? 'An unexpected server error occurred (HTTP $statusCode).'
+                : 'An unexpected server error occurred.';
+    String? errorCode = statusCode == 413 ? 'PAYLOAD_TOO_LARGE' : null;
     Map<String, dynamic>? details;
 
     if (body is Map<String, dynamic>) {
