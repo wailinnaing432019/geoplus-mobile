@@ -175,6 +175,45 @@ class AttendanceHomeScreen extends ConsumerWidget {
                   const FakeGpsBanner(),
                   const SizedBox(height: 12),
                 ],
+                if (state.hasPendingOfflineCheckIn) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.cloud_upload_outlined,
+                          color: Color(0xFF059669),
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Text(
+                            'Offline check-in queued. Tap Sync when connected.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF065F46),
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: state.isSubmitting
+                              ? null
+                              : () => ref
+                                  .read(attendanceDashboardProvider.notifier)
+                                  .syncPendingCheckIn(),
+                          child: const Text('Sync Now'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 if (state.actionError != null) ...[
                   _StatusBanner(
                     message: state.actionError!,

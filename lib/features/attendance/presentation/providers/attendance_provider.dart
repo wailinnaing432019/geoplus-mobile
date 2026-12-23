@@ -1,11 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/error/failures.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/security/location_security_service.dart';
+import '../../../../core/services/offline_attendance_queue_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/datasources/attendance_remote_datasource.dart';
 import '../../data/repositories/attendance_repository_impl.dart';
 import '../../domain/entities/attendance_entity.dart';
 import '../../domain/repositories/attendance_repository.dart';
+
+final offlineQueueServiceProvider = Provider<OfflineAttendanceQueueService>((ref) {
+  return OfflineAttendanceQueueService();
+});
 
 final attendanceRemoteDataSourceProvider = Provider<AttendanceRemoteDataSource>((ref) {
   return AttendanceRemoteDataSource(ref.watch(dioClientProvider));
@@ -26,6 +32,7 @@ class AttendanceDashboardState {
     this.isFieldWork = false,
     this.isLoadingLocation = false,
     this.isSubmitting = false,
+    this.hasPendingOfflineCheckIn = false,
   });
 
   final AttendanceEntity? todayAttendance;
@@ -37,6 +44,7 @@ class AttendanceDashboardState {
   final bool isFieldWork;
   final bool isLoadingLocation;
   final bool isSubmitting;
+  final bool hasPendingOfflineCheckIn;
 
   bool get isFakeGpsDetected => locationReading?.isMocked ?? false;
 
@@ -55,6 +63,7 @@ class AttendanceDashboardState {
     bool? isFieldWork,
     bool? isLoadingLocation,
     bool? isSubmitting,
+    bool? hasPendingOfflineCheckIn,
   }) {
     return AttendanceDashboardState(
       todayAttendance:
@@ -70,6 +79,8 @@ class AttendanceDashboardState {
       isFieldWork: isFieldWork ?? this.isFieldWork,
       isLoadingLocation: isLoadingLocation ?? this.isLoadingLocation,
       isSubmitting: isSubmitting ?? this.isSubmitting,
+      hasPendingOfflineCheckIn:
+          hasPendingOfflineCheckIn ?? this.hasPendingOfflineCheckIn,
     );
   }
 }
@@ -79,10 +90,40 @@ class AttendanceDashboardNotifier
   @override
   Future<AttendanceDashboardState> build() async {
     final repo = ref.read(attendanceRepositoryProvider);
+    final queue = ref.read(offlineQueueServiceProvider);
     final todayRes = await repo.getTodayAttendance();
 
-    final today = todayRes.fold<AttendanceEntity?>((_) => null, (val) => val);
-    final initial = AttendanceDashboardState(todayAttendance: today);
+    var today = todayRes.fold<AttendanceEntity?>((_) => null, (val) => val);
+    var pending = await queue.loadPending();
+    String? autoSyncMsg;
+
+    if (today == null && pending != null) {
+      final syncRes = await repo.checkIn(
+        latitude: pending.latitude,
+        longitude: pending.longitude,
+        isMocked: pending.isMocked,
+        isFieldWork: pending.isFieldWork,
+        photoPath: pending.photoPath,
+      );
+      syncRes.fold(
+        (_) {},
+        (attendance) async {
+          today = attendance;
+          pending = null;
+          autoSyncMsg = 'Offline check-in synced successfully!';
+          await queue.clearPending();
+        },
+      );
+    } else if (today != null && pending != null) {
+      await queue.clearPending();
+      pending = null;
+    }
+
+    final initial = AttendanceDashboardState(
+      todayAttendance: today,
+      hasPendingOfflineCheckIn: pending != null,
+      actionSuccess: autoSyncMsg,
+    );
     return _fetchLocationIntoState(initial);
   }
 
@@ -204,7 +245,27 @@ class AttendanceDashboardNotifier
     );
 
     result.fold(
-      (failure) {
+      (failure) async {
+        if (failure is NetworkFailure) {
+          final queue = ref.read(offlineQueueServiceProvider);
+          await queue.savePending(
+            latitude: reading.latitude,
+            longitude: reading.longitude,
+            isMocked: reading.isMocked,
+            isFieldWork: current.isFieldWork,
+            photoPath: photoPath,
+          );
+          state = AsyncData(
+            current.copyWith(
+              isSubmitting: false,
+              locationReading: reading,
+              hasPendingOfflineCheckIn: true,
+              actionSuccess:
+                  'No internet — Check-in saved offline and will sync when online.',
+            ),
+          );
+          return;
+        }
         state = AsyncData(
           current.copyWith(
             isSubmitting: false,
@@ -213,13 +274,65 @@ class AttendanceDashboardNotifier
           ),
         );
       },
-      (attendance) {
+      (attendance) async {
+        await ref.read(offlineQueueServiceProvider).clearPending();
         state = AsyncData(
           current.copyWith(
             isSubmitting: false,
             locationReading: reading,
             todayAttendance: attendance,
+            hasPendingOfflineCheckIn: false,
             actionSuccess: 'Checked in successfully!',
+          ),
+        );
+        ref.invalidate(attendanceHistoryProvider);
+      },
+    );
+  }
+
+  Future<void> syncPendingCheckIn() async {
+    final current = state.asData?.value ?? const AttendanceDashboardState();
+    final queue = ref.read(offlineQueueServiceProvider);
+    final pending = await queue.loadPending();
+    if (pending == null) {
+      state = AsyncData(current.copyWith(hasPendingOfflineCheckIn: false));
+      return;
+    }
+
+    state = AsyncData(
+      current.copyWith(
+        isSubmitting: true,
+        clearActionError: true,
+        clearActionSuccess: true,
+      ),
+    );
+
+    final repo = ref.read(attendanceRepositoryProvider);
+    final result = await repo.checkIn(
+      latitude: pending.latitude,
+      longitude: pending.longitude,
+      isMocked: pending.isMocked,
+      isFieldWork: pending.isFieldWork,
+      photoPath: pending.photoPath,
+    );
+
+    result.fold(
+      (failure) {
+        state = AsyncData(
+          current.copyWith(
+            isSubmitting: false,
+            actionError: failure.message,
+          ),
+        );
+      },
+      (attendance) async {
+        await queue.clearPending();
+        state = AsyncData(
+          current.copyWith(
+            isSubmitting: false,
+            todayAttendance: attendance,
+            hasPendingOfflineCheckIn: false,
+            actionSuccess: 'Offline check-in synced successfully!',
           ),
         );
         ref.invalidate(attendanceHistoryProvider);
