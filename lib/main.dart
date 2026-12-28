@@ -10,6 +10,7 @@ import 'features/attendance/presentation/screens/attendance_home_screen.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/guide/presentation/screens/onboarding_walkthrough_screen.dart';
+import 'features/leave/presentation/providers/leave_provider.dart';
 import 'features/leave/presentation/screens/leave_screen.dart';
 import 'features/profile/presentation/screens/profile_screen.dart';
 
@@ -48,6 +49,10 @@ class _GeoPlusAppState extends ConsumerState<GeoPlusApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      if (ref.read(authProvider).asData?.value.isAuthenticated == true) {
+        ref.invalidate(leaveProvider);
+        ref.read(authProvider.notifier).refreshProfile();
+      }
       final shouldRecheck = _lastUpdateCheckAt == null ||
           DateTime.now().difference(_lastUpdateCheckAt!) >
               const Duration(minutes: 15);
@@ -203,7 +208,15 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         indicatorColor: const Color(0xFFECFDF5),
-        onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
+        onDestinationSelected: (idx) {
+          setState(() => _selectedIndex = idx);
+          if (idx == 2) {
+            ref.invalidate(leaveProvider);
+            ref.read(authProvider.notifier).refreshProfile();
+          } else if (idx == 3) {
+            ref.read(authProvider.notifier).refreshProfile();
+          }
+        },
         destinations: [
           NavigationDestination(
             icon: const Icon(Icons.fingerprint_rounded),
