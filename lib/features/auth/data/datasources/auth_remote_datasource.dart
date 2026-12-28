@@ -49,4 +49,49 @@ class AuthRemoteDataSource {
     final envelope = response.data as Map<String, dynamic>;
     return UserModel.fromJson(envelope['data'] as Map<String, dynamic>);
   }
+
+  Future<String> forgotPassword({required String email}) async {
+    final response = await _dioClient.post(
+      ApiEndpoints.forgotPassword,
+      data: {'email': email},
+    );
+    final envelope = response.data as Map<String, dynamic>;
+    return (envelope['message'] as String?) ??
+        'If that email is registered, a 6-digit reset code has been sent.';
+  }
+
+  Future<String> resetPassword({
+    required String email,
+    required String code,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    final response = await _dioClient.post(
+      ApiEndpoints.resetPassword,
+      data: {
+        'email': email,
+        'code': code,
+        'password': password,
+        'password_confirmation': passwordConfirmation,
+      },
+    );
+    final envelope = response.data as Map<String, dynamic>;
+    return (envelope['message'] as String?) ?? 'Password reset successfully.';
+  }
+
+  Future<UserModel> updatePushPreferences({
+    String? fcmToken,
+    bool? pushAlertsEnabled,
+  }) async {
+    final response = await _dioClient.put(
+      ApiEndpoints.pushToken,
+      data: {
+        'fcm_token': ?fcmToken,
+        'platform': 'android',
+        'push_alerts_enabled': ?pushAlertsEnabled,
+      },
+    );
+    final envelope = response.data as Map<String, dynamic>;
+    return UserModel.fromJson(envelope['data'] as Map<String, dynamic>);
+  }
 }

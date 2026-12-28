@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/providers/locale_provider.dart';
+import '../../../../core/theme/app_colors.dart';
 
-class DeviceMismatchBanner extends StatelessWidget {
+class DeviceMismatchBanner extends ConsumerWidget {
   const DeviceMismatchBanner({
     super.key,
     required this.title,
@@ -15,27 +19,29 @@ class DeviceMismatchBanner extends StatelessWidget {
   final String? deviceId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppStrings.of(ref.watch(localeProvider));
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF1F2),
+        color: AppColors.dangerLight,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFDA4AF)),
+        border: Border.all(color: AppColors.dangerBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.phonelink_lock_rounded, color: Color(0xFFBE123C)),
+              const Icon(Icons.phonelink_lock_rounded, color: AppColors.danger),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   title,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF9F1239),
+                    color: AppColors.dangerDark,
                     fontSize: 14,
                   ),
                 ),
@@ -45,7 +51,7 @@ class DeviceMismatchBanner extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             message,
-            style: const TextStyle(color: Color(0xFF881337), fontSize: 13),
+            style: const TextStyle(color: AppColors.dangerDark, fontSize: 13),
           ),
           const SizedBox(height: 10),
           Container(
@@ -54,17 +60,17 @@ class DeviceMismatchBanner extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFFFECDD3)),
+              border: Border.all(color: AppColors.dangerBorder),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'How to resolve:',
-                  style: TextStyle(
+                Text(
+                  s.howToResolveLabel,
+                  style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
-                    color: Color(0xFF881337),
+                    color: AppColors.dangerDark,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -72,18 +78,18 @@ class DeviceMismatchBanner extends StatelessWidget {
                   steps.join('\n'),
                   style: const TextStyle(
                     fontSize: 12,
-                    color: Color(0xFF475569),
+                    color: AppColors.textSecondary,
                     height: 1.4,
                   ),
                 ),
                 if (deviceId != null && deviceId!.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'Current Phone ID: $deviceId',
+                    s.currentPhoneIdLabel(deviceId!),
                     style: const TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 11,
-                      color: Color(0xFF334155),
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ],

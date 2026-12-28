@@ -24,33 +24,61 @@ class GeoPlusApp extends ConsumerStatefulWidget {
   ConsumerState<GeoPlusApp> createState() => _GeoPlusAppState();
 }
 
-class _GeoPlusAppState extends ConsumerState<GeoPlusApp> {
+class _GeoPlusAppState extends ConsumerState<GeoPlusApp>
+    with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
-  bool _checkedUpdate = false;
+  DateTime? _lastUpdateCheckAt;
+  bool _isUpdateDialogOpen = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkAppVersion();
     });
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final shouldRecheck = _lastUpdateCheckAt == null ||
+          DateTime.now().difference(_lastUpdateCheckAt!) >
+              const Duration(minutes: 15);
+      if (shouldRecheck) {
+        _checkAppVersion();
+      }
+    }
+  }
+
   Future<void> _checkAppVersion() async {
-    if (_checkedUpdate) return;
-    _checkedUpdate = true;
+    if (_isUpdateDialogOpen) return;
+    _lastUpdateCheckAt = DateTime.now();
 
     final info = await ref.read(appUpdateServiceProvider).checkForUpdate();
-    if (!mounted || info == null || !info.hasUpdate) return;
+    if (!mounted || info == null || !info.hasUpdate || _isUpdateDialogOpen) {
+      return;
+    }
 
     final dialogContext = _navigatorKey.currentContext;
     if (dialogContext == null || !dialogContext.mounted) return;
 
-    await showDialog<void>(
-      context: dialogContext,
-      barrierDismissible: !info.isRequired,
-      builder: (_) => UpdateDialog(updateInfo: info),
-    );
+    _isUpdateDialogOpen = true;
+    try {
+      await showDialog<void>(
+        context: dialogContext,
+        barrierDismissible: !info.isRequired,
+        builder: (_) => UpdateDialog(updateInfo: info),
+      );
+    } finally {
+      _isUpdateDialogOpen = false;
+    }
   }
 
   @override

@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/providers/locale_provider.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../auth/domain/entities/user_entity.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/leave_provider.dart';
+import '../../domain/entities/leave_request_entity.dart';
 
 class LeaveScreen extends ConsumerWidget {
   const LeaveScreen({super.key});
@@ -22,8 +24,18 @@ class LeaveScreen extends ConsumerWidget {
     );
   }
 
-  String _leaveTypeText(String type, AppStrings s) {
-    switch (type.toLowerCase()) {
+  String _leaveTypeText(
+    String type,
+    AppStrings s,
+    List<LeaveTypeEntity> companyTypes,
+  ) {
+    final codeLower = type.toLowerCase();
+    for (final lt in companyTypes) {
+      if (lt.code.toLowerCase() == codeLower) {
+        return lt.name;
+      }
+    }
+    switch (codeLower) {
       case 'casual':
         return s.casualLeave;
       case 'medical':
@@ -41,32 +53,89 @@ class LeaveScreen extends ConsumerWidget {
     final user = ref.watch(authProvider).asData?.value.user;
     final lang = ref.watch(localeProvider);
     final s = AppStrings.of(lang);
+    final canRequest = (user?.isActive ?? true) &&
+        user?.todaySchedule?.status != 'not_employed';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
         title: Text(s.leaveRequestsTitle),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openLeaveForm(context),
-        backgroundColor: const Color(0xFF059669),
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: Text(s.applyLeaveBtn),
-      ),
+      floatingActionButton: canRequest
+          ? FloatingActionButton.extended(
+              onPressed: () => _openLeaveForm(context),
+              backgroundColor: AppColors.emerald,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded),
+              label: Text(s.applyLeaveBtn),
+            )
+          : null,
       body: leaveAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(child: Text(err.toString())),
+        error: (_, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  s.unexpectedErrorMsg,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.textMuted),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.emerald,
+                  ),
+                  onPressed: () => ref.invalidate(leaveProvider),
+                  child: Text(s.retryBtn),
+                ),
+              ],
+            ),
+          ),
+        ),
         data: (state) {
           final balance = state.balances ?? user?.leaveBalances;
 
           return RefreshIndicator(
             onRefresh: () => ref.refresh(leaveProvider.future),
             child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
               children: [
+                if (state.errorMessage != null) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.dangerLight,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.dangerBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.error_outline, color: AppColors.danger),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            state.errorMessage!,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.dangerDark,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => ref.invalidate(leaveProvider),
+                          child: Text(s.retryBtn),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (balance != null) ...[
                   _LeaveBalanceCard(balance: balance, s: s),
                   const SizedBox(height: 16),
@@ -77,7 +146,7 @@ class LeaveScreen extends ConsumerWidget {
                     child: Center(
                       child: Text(
                         s.noLeavesYet,
-                        style: const TextStyle(color: Color(0xFF64748B)),
+                        style: const TextStyle(color: AppColors.textMuted),
                       ),
                     ),
                   )
@@ -85,17 +154,22 @@ class LeaveScreen extends ConsumerWidget {
                   ...state.leaves.map((leave) {
                     final isApproved = leave.status == 'approved';
                     final isRejected = leave.status == 'rejected';
+                    final isPendingManager = leave.status == 'pending_manager';
 
                     final bg = isApproved
                         ? const Color(0xFFD1FAE5)
                         : isRejected
                             ? const Color(0xFFFEE2E2)
-                            : const Color(0xFFFEF3C7);
+                            : isPendingManager
+                                ? const Color(0xFFE0F2FE)
+                                : const Color(0xFFFEF3C7);
                     final fg = isApproved
                         ? const Color(0xFF065F46)
                         : isRejected
                             ? const Color(0xFF991B1B)
-                            : const Color(0xFF92400E);
+                            : isPendingManager
+                                ? const Color(0xFF0369A1)
+                                : const Color(0xFF92400E);
 
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
@@ -117,7 +191,11 @@ class LeaveScreen extends ConsumerWidget {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      _leaveTypeText(leave.leaveType, s),
+                                      _leaveTypeText(
+                                        leave.leaveType,
+                                        s,
+                                        state.leaveTypes,
+                                      ),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w600,
                                         fontSize: 14.5,
@@ -201,48 +279,95 @@ class _LeaveBalanceCard extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.account_balance_wallet_outlined,
-                  color: Color(0xFF059669),
+                  color: AppColors.emerald,
                   size: 18,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  '${s.leaveBalanceTitle} (${balance.year})',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14.5,
-                    color: Color(0xFF1E293B),
+                Expanded(
+                  child: Text(
+                    '${s.leaveBalanceTitle} (${balance.year})',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14.5,
+                      color: AppColors.textHeading,
+                    ),
                   ),
                 ),
+                if (balance.unpaidUsed > 0) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceMuted,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      s.unpaidDaysUsedText(balance.unpaidUsed),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _BalanceBox(
-                    title: s.casualLeave,
-                    remaining: balance.casualRemaining,
-                    quota: balance.casualQuota,
-                    subtitle: s.leaveRemainingText(
-                      balance.casualRemaining,
-                      balance.casualQuota,
+            if (balance.customBalances.isNotEmpty)
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final boxWidth = (constraints.maxWidth - 10) / 2;
+                  return Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: balance.customBalances.map((cb) {
+                      return SizedBox(
+                        width: boxWidth,
+                        child: _BalanceBox(
+                          title: cb.name,
+                          remaining: cb.remaining,
+                          quota: cb.quota,
+                          subtitle: cb.isPaid
+                              ? s.leaveRemainingText(cb.remaining, cb.quota)
+                              : s.unpaidDaysUsedText(cb.used),
+                        ),
+                      );
+                    }).toList(),
+                  );
+                },
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: _BalanceBox(
+                      title: s.casualLeave,
+                      remaining: balance.casualRemaining,
+                      quota: balance.casualQuota,
+                      subtitle: s.leaveRemainingText(
+                        balance.casualRemaining,
+                        balance.casualQuota,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _BalanceBox(
-                    title: s.medicalLeave,
-                    remaining: balance.medicalRemaining,
-                    quota: balance.medicalQuota,
-                    subtitle: s.leaveRemainingText(
-                      balance.medicalRemaining,
-                      balance.medicalQuota,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _BalanceBox(
+                      title: s.medicalLeave,
+                      remaining: balance.medicalRemaining,
+                      quota: balance.medicalQuota,
+                      subtitle: s.leaveRemainingText(
+                        balance.medicalRemaining,
+                        balance.medicalQuota,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
           ],
         ),
       ),
@@ -319,6 +444,7 @@ class _LeaveRequestSheetState extends ConsumerState<_LeaveRequestSheet> {
   String _leaveType = 'casual';
   DateTime _startDate = DateTime.now();
   DateTime _endDate = DateTime.now();
+  String? _dateError;
 
   @override
   void dispose() {
@@ -328,15 +454,19 @@ class _LeaveRequestSheetState extends ConsumerState<_LeaveRequestSheet> {
 
   Future<void> _pickDate({required bool isStart}) async {
     final initial = isStart ? _startDate : _endDate;
+    final minDate = isStart
+        ? DateTime.now().subtract(const Duration(days: 7))
+        : _startDate;
     final picked = await showDatePicker(
       context: context,
-      initialDate: initial,
-      firstDate: DateTime.now().subtract(const Duration(days: 7)),
+      initialDate: initial.isBefore(minDate) ? minDate : initial,
+      firstDate: minDate,
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
     if (picked == null) return;
 
     setState(() {
+      _dateError = null;
       if (isStart) {
         _startDate = picked;
         if (_endDate.isBefore(picked)) {
@@ -348,12 +478,22 @@ class _LeaveRequestSheetState extends ConsumerState<_LeaveRequestSheet> {
     });
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit(AppStrings s) async {
     if (!_formKey.currentState!.validate()) return;
+    final startOnly = DateTime(_startDate.year, _startDate.month, _startDate.day);
+    final endOnly = DateTime(_endDate.year, _endDate.month, _endDate.day);
+    if (endOnly.isBefore(startOnly)) {
+      setState(() => _dateError = s.endDateBeforeStartError);
+      return;
+    }
+
     final fmt = DateFormat('yyyy-MM-dd');
+    final leaveState =
+        ref.read(leaveProvider).asData?.value ?? const LeaveState();
+    final effectiveType = _resolveEffectiveLeaveType(leaveState.leaveTypes);
 
     final ok = await ref.read(leaveProvider.notifier).submitLeave(
-          leaveType: _leaveType,
+          leaveType: effectiveType,
           startDate: fmt.format(_startDate),
           endDate: fmt.format(_endDate),
           reason: _reasonController.text.trim(),
@@ -364,100 +504,159 @@ class _LeaveRequestSheetState extends ConsumerState<_LeaveRequestSheet> {
     }
   }
 
+  List<DropdownMenuItem<String>> _buildDropdownItems(
+    List<LeaveTypeEntity> companyTypes,
+    AppStrings s,
+  ) {
+    if (companyTypes.isEmpty) {
+      return [
+        DropdownMenuItem(value: 'casual', child: Text(s.casualLeave)),
+        DropdownMenuItem(value: 'medical', child: Text(s.medicalLeave)),
+        DropdownMenuItem(value: 'unpaid', child: Text(s.unpaidLeave)),
+      ];
+    }
+
+    final items = companyTypes
+        .map(
+          (lt) => DropdownMenuItem<String>(
+            value: lt.code,
+            child: Text(
+              lt.isPaid ? lt.name : '${lt.name} (${s.unpaidTag})',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        )
+        .toList();
+
+    final hasUnpaid = companyTypes.any((lt) => lt.code.toLowerCase() == 'unpaid');
+    if (!hasUnpaid) {
+      items.add(
+        DropdownMenuItem<String>(
+          value: 'unpaid',
+          child: Text(s.unpaidLeave),
+        ),
+      );
+    }
+    return items;
+  }
+
+  String _resolveEffectiveLeaveType(List<LeaveTypeEntity> companyTypes) {
+    if (companyTypes.isEmpty) return _leaveType;
+    final lower = _leaveType.toLowerCase();
+    for (final lt in companyTypes) {
+      if (lt.code.toLowerCase() == lower) {
+        return lt.code;
+      }
+    }
+    if (lower == 'unpaid') return 'unpaid';
+    return companyTypes.first.code;
+  }
+
   @override
   Widget build(BuildContext context) {
     final leaveState = ref.watch(leaveProvider).asData?.value ?? const LeaveState();
     final lang = ref.watch(localeProvider);
     final s = AppStrings.of(lang);
     final fmt = DateFormat('yyyy-MM-dd');
+    final companyTypes = leaveState.leaveTypes;
+    final selectedType = _resolveEffectiveLeaveType(companyTypes);
+    final dropdownItems = _buildDropdownItems(companyTypes, s);
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              s.submitLeaveTitle,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B),
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (leaveState.errorMessage != null) ...[
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Text(
-                leaveState.errorMessage!,
-                style: const TextStyle(color: Color(0xFFDC2626), fontSize: 13),
+                s.submitLeaveTitle,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textHeading,
+                ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 16),
+              if (leaveState.errorMessage != null) ...[
+                Text(
+                  leaveState.errorMessage!,
+                  style: const TextStyle(color: AppColors.danger, fontSize: 13),
+                ),
+                const SizedBox(height: 10),
+              ],
+              if (_dateError != null) ...[
+                Text(
+                  _dateError!,
+                  style: const TextStyle(color: AppColors.danger, fontSize: 13),
+                ),
+                const SizedBox(height: 10),
+              ],
+              DropdownButtonFormField<String>(
+                key: ValueKey(selectedType),
+                initialValue: selectedType,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: s.leaveTypeLabel,
+                  border: const OutlineInputBorder(),
+                ),
+                items: dropdownItems,
+                onChanged: (val) {
+                  if (val != null) setState(() => _leaveType = val);
+                },
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _pickDate(isStart: true),
+                      icon: const Icon(Icons.date_range_outlined, size: 18),
+                      label: Text('${s.fromLabel}: ${fmt.format(_startDate)}'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _pickDate(isStart: false),
+                      icon: const Icon(Icons.date_range_outlined, size: 18),
+                      label: Text('${s.toLabel}: ${fmt.format(_endDate)}'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _reasonController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: s.reasonLabel,
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (val) =>
+                    val == null || val.trim().isEmpty ? s.enterReason : null,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: leaveState.isSubmitting ? null : () => _submit(s),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.emerald,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: Text(
+                  leaveState.isSubmitting ? s.submitting : s.submit,
+                ),
+              ),
             ],
-            DropdownButtonFormField<String>(
-              initialValue: _leaveType,
-              decoration: InputDecoration(
-                labelText: s.leaveTypeLabel,
-                border: const OutlineInputBorder(),
-              ),
-              items: [
-                DropdownMenuItem(value: 'casual', child: Text(s.casualLeave)),
-                DropdownMenuItem(value: 'medical', child: Text(s.medicalLeave)),
-                DropdownMenuItem(value: 'unpaid', child: Text(s.unpaidLeave)),
-              ],
-              onChanged: (val) {
-                if (val != null) setState(() => _leaveType = val);
-              },
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _pickDate(isStart: true),
-                    icon: const Icon(Icons.date_range_outlined, size: 18),
-                    label: Text('${s.fromLabel}: ${fmt.format(_startDate)}'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _pickDate(isStart: false),
-                    icon: const Icon(Icons.date_range_outlined, size: 18),
-                    label: Text('${s.toLabel}: ${fmt.format(_endDate)}'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _reasonController,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: s.reasonLabel,
-                border: const OutlineInputBorder(),
-              ),
-              validator: (val) =>
-                  val == null || val.trim().isEmpty ? s.enterReason : null,
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: leaveState.isSubmitting ? null : _submit,
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF059669),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              child: Text(
-                leaveState.isSubmitting ? s.submitting : s.submit,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

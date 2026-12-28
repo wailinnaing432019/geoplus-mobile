@@ -16,8 +16,8 @@ class EngagementRepositoryImpl implements EngagementRepository {
       return Right(await _remoteDataSource.getHolidays(year: year));
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to load holidays. Please try again.'));
     }
   }
 
@@ -27,8 +27,8 @@ class EngagementRepositoryImpl implements EngagementRepository {
       return Right(await _remoteDataSource.getAnnouncements());
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to load announcements. Please try again.'));
     }
   }
 
@@ -38,8 +38,8 @@ class EngagementRepositoryImpl implements EngagementRepository {
       return Right(await _remoteDataSource.getRules(category: category));
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to load company rules. Please try again.'));
     }
   }
 
@@ -51,8 +51,8 @@ class EngagementRepositoryImpl implements EngagementRepository {
       return Right(await _remoteDataSource.getDirectory(search: search));
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to load employee directory. Please try again.'));
     }
   }
 }

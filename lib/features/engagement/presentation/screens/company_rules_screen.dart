@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/providers/locale_provider.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../providers/engagement_provider.dart';
 
 class CompanyRulesScreen extends ConsumerStatefulWidget {
@@ -51,7 +52,7 @@ class _CompanyRulesScreenState extends ConsumerState<CompanyRulesScreen> {
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      label: Text(cat.isEmpty ? s.all : cat),
+                      label: Text(s.categoryLabel(cat)),
                       selected: active,
                       selectedColor: const Color(0xFFECFDF5),
                       backgroundColor: Colors.white,
@@ -77,13 +78,52 @@ class _CompanyRulesScreenState extends ConsumerState<CompanyRulesScreen> {
           Expanded(
             child: rulesAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) => Center(child: Text(err.toString())),
+              error: (_, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        s.unexpectedErrorMsg,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppColors.textMuted),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.emerald,
+                        ),
+                        onPressed: () => ref.invalidate(
+                          rulesProvider(
+                            _selectedCategory.isEmpty ? null : _selectedCategory,
+                          ),
+                        ),
+                        child: Text(s.retryBtn),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               data: (rules) {
                 if (rules.isEmpty) {
-                  return Center(
-                    child: Text(
-                      s.noRulesYet,
-                      style: const TextStyle(color: Color(0xFF64748B)),
+                  return RefreshIndicator(
+                    onRefresh: () => ref.refresh(
+                      rulesProvider(
+                        _selectedCategory.isEmpty ? null : _selectedCategory,
+                      ).future,
+                    ),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        const SizedBox(height: 80),
+                        Center(
+                          child: Text(
+                            s.noRulesYet,
+                            style: const TextStyle(color: AppColors.textMuted),
+                          ),
+                        ),
+                      ],
                     ),
                   );
                 }

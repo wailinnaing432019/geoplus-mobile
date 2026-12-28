@@ -9,6 +9,8 @@ class QueuedCheckIn {
     required this.isMocked,
     required this.isFieldWork,
     required this.queuedAtIso,
+    this.fieldWorkRemark,
+    this.wifiBssid,
     this.photoPath,
   });
 
@@ -17,6 +19,8 @@ class QueuedCheckIn {
   final bool isMocked;
   final bool isFieldWork;
   final String queuedAtIso;
+  final String? fieldWorkRemark;
+  final String? wifiBssid;
   final String? photoPath;
 
   Map<String, dynamic> toJson() => {
@@ -25,6 +29,8 @@ class QueuedCheckIn {
         'is_mocked': isMocked,
         'is_field_work': isFieldWork,
         'queued_at_iso': queuedAtIso,
+        'field_work_remark': fieldWorkRemark,
+        'wifi_bssid': wifiBssid,
         'photo_path': photoPath,
       };
 
@@ -34,6 +40,8 @@ class QueuedCheckIn {
         isMocked: json['is_mocked'] as bool? ?? false,
         isFieldWork: json['is_field_work'] as bool? ?? false,
         queuedAtIso: json['queued_at_iso'] as String? ?? '',
+        fieldWorkRemark: json['field_work_remark'] as String?,
+        wifiBssid: json['wifi_bssid'] as String?,
         photoPath: json['photo_path'] as String?,
       );
 }
@@ -63,6 +71,8 @@ class OfflineAttendanceQueueService {
     required double longitude,
     required bool isMocked,
     required bool isFieldWork,
+    String? fieldWorkRemark,
+    String? wifiBssid,
     String? photoPath,
   }) async {
     final dir = await getApplicationDocumentsDirectory();
@@ -83,6 +93,8 @@ class OfflineAttendanceQueueService {
       isMocked: isMocked,
       isFieldWork: isFieldWork,
       queuedAtIso: DateTime.now().toIso8601String(),
+      fieldWorkRemark: fieldWorkRemark,
+      wifiBssid: wifiBssid,
       photoPath: persistedPhotoPath,
     );
 

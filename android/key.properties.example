@@ -1,0 +1,6 @@
+# Copy this file to mobile/android/key.properties and fill in your release keystore details.
+# Never commit mobile/android/key.properties or *.jks files to version control.
+storePassword=change-me-store-password
+keyPassword=change-me-key-password
+keyAlias=upload
+storeFile=../app/upload-keystore.jks

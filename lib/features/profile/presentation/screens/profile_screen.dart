@@ -4,10 +4,16 @@ import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/providers/locale_provider.dart';
+import '../../../../core/services/app_update_service.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/language_toggle_button.dart';
+import '../../../../core/widgets/update_dialog.dart';
 import '../../../auth/domain/entities/user_entity.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../guide/presentation/screens/user_guide_screen.dart';
+import '../../../manager/manager_screen.dart';
+import 'my_documents_screen.dart';
+import '../../../payroll/presentation/screens/my_payslips_screen.dart';
 import '../providers/profile_provider.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -19,6 +25,31 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _uploadingAvatar = false;
+  bool _checkingUpdates = false;
+
+  Future<void> _checkUpdates(AppStrings s) async {
+    if (_checkingUpdates) return;
+    setState(() => _checkingUpdates = true);
+    final info = await ref.read(appUpdateServiceProvider).checkForUpdate();
+    if (!mounted) return;
+    setState(() => _checkingUpdates = false);
+
+    if (info != null && info.hasUpdate) {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: !info.isRequired,
+        builder: (_) => UpdateDialog(updateInfo: info),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(s.upToDateMsg),
+        backgroundColor: AppColors.emerald,
+      ),
+    );
+  }
 
   Future<void> _pickAndUploadAvatar(UserEntity user, AppStrings s) async {
     final picker = ImagePicker();
@@ -40,9 +71,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(err ?? s.profileUpdatedMsg),
-        backgroundColor: err != null
-            ? const Color(0xFFE11D48)
-            : const Color(0xFF059669),
+        backgroundColor: err != null ? AppColors.danger : AppColors.emerald,
       ),
     );
   }
@@ -93,20 +122,46 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
       body: profileAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(child: Text(err.toString())),
+        error: (_, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  s.unexpectedErrorMsg,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.textMuted),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.emerald,
+                  ),
+                  onPressed: () => ref.invalidate(profileProvider),
+                  child: Text(s.retryBtn),
+                ),
+              ],
+            ),
+          ),
+        ),
         data: (summary) {
           final user = summary?.user ?? authState?.user;
           if (user == null) {
             return const SizedBox.shrink();
           }
 
-          final boundDevice = user.deviceId ?? summary?.hardwareDeviceId ?? '—';
+          final boundDevice =
+              (user.deviceId != null && user.deviceId!.isNotEmpty)
+                  ? user.deviceId!
+                  : s.deviceNotBound;
           final qrPayload =
               'geoplus://employee/${user.uuid}/${user.employeeCode ?? ''}';
 
           return RefreshIndicator(
-            onRefresh: () => ref.refresh(profileProvider.future),
+            onRefresh: () => ref.read(profileProvider.notifier).refresh(),
             child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               children: [
                 // Digital Employee ID Card with QR Code & Avatar Upload
@@ -115,7 +170,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   color: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
-                    side: const BorderSide(color: Color(0xFFA7F3D0)),
+                    side: const BorderSide(color: AppColors.emeraldBorder),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(20),
@@ -124,22 +179,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              s.digitalIdCard,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF059669),
+                            Expanded(
+                              child: Text(
+                                s.digitalIdCard,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.emerald,
+                                ),
                               ),
                             ),
-                            if (user.employeeCode != null)
+                            if (user.employeeCode != null) ...[
+                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
                                   vertical: 3,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFECFDF5),
+                                  color: AppColors.emeraldLight,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
@@ -148,10 +206,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                     fontFamily: 'monospace',
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF065F46),
+                                    color: AppColors.emeraldDeep,
                                   ),
                                 ),
                               ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 16),
@@ -231,6 +290,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   ),
                                   Text(
                                     [
+                                      if (user.position != null &&
+                                          user.position!.isNotEmpty)
+                                        user.position!,
                                       if (user.department != null)
                                         user.department!,
                                       user.email,
@@ -283,23 +345,74 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   child: Column(
                     children: [
-                      _ProfileTile(
-                        icon: Icons.business_rounded,
-                        label: s.companyLabel,
-                        value: user.company?.name ?? '—',
+                      ListTile(
+                        leading: (user.company?.logoUrl != null &&
+                                user.company!.logoUrl!.isNotEmpty)
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: Image.network(
+                                  user.company!.logoUrl!,
+                                  width: 26,
+                                  height: 26,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, _, _) => const Icon(
+                                    Icons.business_rounded,
+                                    color: Color(0xFF059669),
+                                  ),
+                                ),
+                              )
+                            : const Icon(
+                                Icons.business_rounded,
+                                color: Color(0xFF059669),
+                              ),
+                        title: Text(
+                          s.companyLabel,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                        subtitle: Text(
+                          user.company?.name ?? '—',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
                       ),
                       const Divider(height: 1),
                       _ProfileTile(
                         icon: Icons.badge_outlined,
                         label: s.departmentLabel,
-                        value: user.department ?? s.unassigned,
+                        value: [
+                          if (user.position != null &&
+                              user.position!.isNotEmpty)
+                            user.position!,
+                          user.department ?? s.unassigned,
+                        ].join(' • '),
                       ),
+                      if (user.joinedAt != null &&
+                          user.joinedAt!.isNotEmpty) ...[
+                        const Divider(height: 1),
+                        _ProfileTile(
+                          icon: Icons.calendar_today_outlined,
+                          label: s.joinedAtLabel,
+                          value: [
+                            user.joinedAt!,
+                            if (user.employmentType != null &&
+                                user.employmentType!.isNotEmpty)
+                              user.employmentType!.replaceAll('_', ' '),
+                          ].join(' • '),
+                          monospace: true,
+                        ),
+                      ],
                       const Divider(height: 1),
                       _ProfileTile(
                         icon: Icons.location_city_rounded,
                         label: s.branchLabel,
-                        value: user.branch != null
-                            ? '${user.branch!.name} (${user.branch!.radiusMeters}m)'
+                        value: user.activeBranch != null
+                            ? '${user.activeBranch!.name} (${user.activeBranch!.radiusMeters}m)${user.todaySchedule?.branchOverridden == true ? ' • ${s.temporaryBranchBadge}' : ''}'
                             : s.unassigned,
                       ),
                       const Divider(height: 1),
@@ -307,7 +420,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         icon: Icons.schedule_rounded,
                         label: s.shiftInfoLabel,
                         value: user.shift != null
-                            ? '${user.shift!.name} (${user.shift!.startTime.substring(0, 5)} - ${user.shift!.endTime.substring(0, 5)})'
+                            ? '${user.shift!.name} (${user.shift!.startTime.length >= 5 ? user.shift!.startTime.substring(0, 5) : user.shift!.startTime} - ${user.shift!.endTime.length >= 5 ? user.shift!.endTime.substring(0, 5) : user.shift!.endTime})'
                             : s.unassigned,
                       ),
                       const Divider(height: 1),
@@ -330,6 +443,80 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   child: Column(
                     children: [
+                      if (user.isManager) ...[
+                        ListTile(
+                          leading: const Icon(
+                            Icons.fact_check_outlined,
+                            color: Color(0xFF059669),
+                          ),
+                          title: Text(
+                            s.managerApprovalsTitle,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF1E293B),
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right_rounded,
+                            color: Color(0xFF64748B),
+                          ),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const ManagerInboxScreen(),
+                            ),
+                          ),
+                        ),
+                        const Divider(height: 1),
+                      ],
+                      ListTile(
+                        leading: const Icon(
+                          Icons.payments_outlined,
+                          color: Color(0xFF059669),
+                        ),
+                        title: Text(
+                          s.myPayslipsTitle,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          color: Color(0xFF64748B),
+                        ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const MyPayslipsScreen(),
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(
+                          Icons.folder_shared_outlined,
+                          color: Color(0xFF059669),
+                        ),
+                        title: Text(
+                          s.myDocumentsTitle,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          color: Color(0xFF64748B),
+                        ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const MyDocumentsScreen(),
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1),
                       ListTile(
                         leading: const Icon(
                           Icons.edit_outlined,
@@ -368,6 +555,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           color: Color(0xFF64748B),
                         ),
                         onTap: _openChangePassword,
+                      ),
+                      const Divider(height: 1),
+                      SwitchListTile.adaptive(
+                        secondary: const Icon(
+                          Icons.notifications_active_outlined,
+                          color: Color(0xFF059669),
+                        ),
+                        activeTrackColor: const Color(0xFF059669),
+                        title: Text(
+                          s.pushAlertsLabel,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
+                        subtitle: Text(
+                          s.pushAlertsSubtitle,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                        value: user.pushAlertsEnabled,
+                        onChanged: (val) => ref
+                            .read(authProvider.notifier)
+                            .setPushAlertsEnabled(val),
                       ),
                       const Divider(height: 1),
                       ListTile(
@@ -409,6 +623,34 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ),
                         ),
                       ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(
+                          Icons.system_update_outlined,
+                          color: AppColors.emerald,
+                        ),
+                        title: Text(
+                          s.checkForUpdatesTitle,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textHeading,
+                          ),
+                        ),
+                        trailing: _checkingUpdates
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.chevron_right_rounded,
+                                color: AppColors.textMuted,
+                              ),
+                        onTap: _checkingUpdates ? null : () => _checkUpdates(s),
+                      ),
                     ],
                   ),
                 ),
@@ -417,14 +659,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   onPressed: authState?.isSubmitting == true
                       ? null
                       : () => ref.read(authProvider.notifier).logout(),
-                  icon: const Icon(Icons.logout_rounded, color: Color(0xFFE11D48)),
+                  icon: const Icon(Icons.logout_rounded, color: AppColors.danger),
                   label: Text(
                     s.signOut,
-                    style: const TextStyle(color: Color(0xFFE11D48)),
+                    style: const TextStyle(color: AppColors.danger),
                   ),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    side: const BorderSide(color: Color(0xFFFDA4AF)),
+                    side: const BorderSide(color: AppColors.dangerBorder),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -537,63 +779,66 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
     final lang = ref.watch(localeProvider);
     final s = AppStrings.of(lang);
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              s.editProfileTitle,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B),
-              ),
-            ),
-            const SizedBox(height: 14),
-            if (_error != null) ...[
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Text(
-                _error!,
-                style: const TextStyle(color: Color(0xFFDC2626), fontSize: 13),
+                s.editProfileTitle,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textHeading,
+                ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
+              if (_error != null) ...[
+                Text(
+                  _error!,
+                  style: const TextStyle(color: AppColors.danger, fontSize: 13),
+                ),
+                const SizedBox(height: 10),
+              ],
+              TextFormField(
+                controller: _nameCtrl,
+                decoration: InputDecoration(
+                  labelText: s.fullNameLabel,
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    v == null || v.trim().isEmpty ? s.fullNameLabel : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: s.phoneLabel,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _saving ? null : () => _submit(s),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.emerald,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: Text(_saving ? s.submitting : s.saveChanges),
+              ),
             ],
-            TextFormField(
-              controller: _nameCtrl,
-              decoration: InputDecoration(
-                labelText: s.fullNameLabel,
-                border: const OutlineInputBorder(),
-              ),
-              validator: (v) =>
-                  v == null || v.trim().isEmpty ? s.fullNameLabel : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _phoneCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: s.phoneLabel,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _saving ? null : () => _submit(s),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF059669),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              child: Text(_saving ? s.submitting : s.saveChanges),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -660,90 +905,95 @@ class _ChangePasswordSheetState extends ConsumerState<_ChangePasswordSheet> {
     final lang = ref.watch(localeProvider);
     final s = AppStrings.of(lang);
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      s.changePasswordTitle,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textHeading,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                    icon: Icon(
+                      _obscure
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (_error != null) ...[
                 Text(
-                  s.changePasswordTitle,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E293B),
-                  ),
+                  _error!,
+                  style: const TextStyle(color: AppColors.danger, fontSize: 13),
                 ),
-                IconButton(
-                  onPressed: () => setState(() => _obscure = !_obscure),
-                  icon: Icon(
-                    _obscure
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                  ),
-                ),
+                const SizedBox(height: 10),
               ],
-            ),
-            const SizedBox(height: 12),
-            if (_error != null) ...[
-              Text(
-                _error!,
-                style: const TextStyle(color: Color(0xFFDC2626), fontSize: 13),
+              TextFormField(
+                controller: _currentCtrl,
+                obscureText: _obscure,
+                decoration: InputDecoration(
+                  labelText: s.currentPasswordLabel,
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    v == null || v.isEmpty ? s.passwordValidation : null,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _newCtrl,
+                obscureText: _obscure,
+                decoration: InputDecoration(
+                  labelText: s.newPasswordLabel,
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    v == null || v.length < 8 ? s.passwordMinError : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _confirmCtrl,
+                obscureText: _obscure,
+                decoration: InputDecoration(
+                  labelText: s.confirmPasswordLabel,
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    v != _newCtrl.text ? s.passwordMismatchError : null,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _saving ? null : () => _submit(s),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.emerald,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: Text(_saving ? s.submitting : s.saveChanges),
+              ),
             ],
-            TextFormField(
-              controller: _currentCtrl,
-              obscureText: _obscure,
-              decoration: InputDecoration(
-                labelText: s.currentPasswordLabel,
-                border: const OutlineInputBorder(),
-              ),
-              validator: (v) =>
-                  v == null || v.isEmpty ? s.passwordValidation : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _newCtrl,
-              obscureText: _obscure,
-              decoration: InputDecoration(
-                labelText: s.newPasswordLabel,
-                border: const OutlineInputBorder(),
-              ),
-              validator: (v) =>
-                  v == null || v.length < 8 ? s.passwordMinError : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _confirmCtrl,
-              obscureText: _obscure,
-              decoration: InputDecoration(
-                labelText: s.confirmPasswordLabel,
-                border: const OutlineInputBorder(),
-              ),
-              validator: (v) =>
-                  v != _newCtrl.text ? s.passwordMismatchError : null,
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _saving ? null : () => _submit(s),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF059669),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              child: Text(_saving ? s.submitting : s.saveChanges),
-            ),
-          ],
+          ),
         ),
       ),
     );

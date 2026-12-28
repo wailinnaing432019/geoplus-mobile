@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/providers/locale_provider.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../providers/engagement_provider.dart';
 
 class DirectoryScreen extends ConsumerStatefulWidget {
@@ -54,13 +55,48 @@ class _DirectoryScreenState extends ConsumerState<DirectoryScreen> {
           Expanded(
             child: dirAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) => Center(child: Text(err.toString())),
+              error: (_, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        s.unexpectedErrorMsg,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppColors.textMuted),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.emerald,
+                        ),
+                        onPressed: () => ref.invalidate(
+                          directoryProvider(_search.isEmpty ? null : _search),
+                        ),
+                        child: Text(s.retryBtn),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               data: (coworkers) {
                 if (coworkers.isEmpty) {
-                  return Center(
-                    child: Text(
-                      s.noCoworkersFound,
-                      style: const TextStyle(color: Color(0xFF64748B)),
+                  return RefreshIndicator(
+                    onRefresh: () => ref.refresh(
+                      directoryProvider(_search.isEmpty ? null : _search).future,
+                    ),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        const SizedBox(height: 80),
+                        Center(
+                          child: Text(
+                            s.noCoworkersFound,
+                            style: const TextStyle(color: AppColors.textMuted),
+                          ),
+                        ),
+                      ],
                     ),
                   );
                 }

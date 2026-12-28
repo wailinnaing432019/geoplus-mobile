@@ -8,6 +8,8 @@ abstract interface class LeaveRepository {
 
   Future<Either<Failure, LeaveBalanceEntity>> getLeaveBalances();
 
+  Future<Either<Failure, List<LeaveTypeEntity>>> getLeaveTypes();
+
   Future<Either<Failure, LeaveRequestEntity>> submitLeave({
     required String leaveType,
     required String startDate,

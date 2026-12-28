@@ -38,6 +38,8 @@ class AppStrings {
         return rejected;
       case 'pending':
         return pending;
+      case 'pending_manager':
+        return pendingManager;
       case 'present':
         return present;
       case 'late':
@@ -369,7 +371,12 @@ class AppStrings {
           {
             'q': 'ပြင်ပတာဝန် (Field Work) ကို မည်သည့်အချိန်တွင် ဖွင့်သင့်သနည်း?',
             'a':
-                'Customer ထံ သွားရောက်တွေ့ဆုံခြင်း (သို့) ရုံးပြင်ပတာဝန်ထမ်းဆောင်နေချိန်တွင်သာ Field Work ခလုတ်ကို ဖွင့်၍ Check-In ဝင်ပါ။',
+                'Customer ထံ သွားရောက်တွေ့ဆုံခြင်း (သို့) ရုံးပြင်ပတာဝန်ကျချိန်တွင်သာ Field Work ခလုတ်ကို ဖွင့်၍ Check-In ဝင်ပါ။',
+          },
+          {
+            'q': 'Android အက်ပ်ကို ဗားရှင်းအသစ်သို့ မည်သို့မြှင့်တင်ရမည်နည်း?',
+            'a':
+                'GeoPlus ကို ဖွင့်တိုင်း ဗားရှင်းအသစ်ကို အလိုအလျောက် စစ်ဆေးပေးပါမည်။ အသိပေးချက် Dialog ပေါ်လာပါက "ယခု အပ်ဒိတ်လုပ်မည်" ကို နှိပ်၍ APK အသစ်ကို တိုက်ရိုက်ဒေါင်းလုဒ်ဆွဲ တပ်ဆင်နိုင်ပါသည်။',
           },
         ]
       : const [
@@ -490,4 +497,273 @@ class AppStrings {
   String get updateOpeningInstaller =>
       isMy ? 'Installer ဖွင့်နေပါသည်...' : 'Opening Android installer...';
   String get updateRetry => isMy ? 'ထပ်မံကြိုးစားမည်' : 'Retry Download';
+
+  // Phase 6.1 Parity Strings (Roster Override, Lifecycle, Notifications & Forgot Password)
+  String get temporaryBranchBadge =>
+      isMy ? 'ယာယီရုံးခွဲ' : 'Temp Branch';
+  String get notEmployedTitle =>
+      isMy ? 'ရုံးတက်ခွင့် မရှိသေးပါ' : 'Check-In Unavailable';
+  String get positionLabel => isMy ? 'ရာထူး' : 'Position';
+  String get joinedAtLabel => isMy ? 'အလုပ်စတင်ရက်' : 'Join Date';
+  String get employmentTypeLabel =>
+      isMy ? 'ဝန်ထမ်းအမျိုးအစား' : 'Employment Type';
+  String get notificationsTitle =>
+      isMy ? 'အသိပေးချက်များ' : 'Notifications';
+  String get markAllRead => isMy ? 'အားလုံးဖတ်ပြီး' : 'Mark All Read';
+  String get noNotifications =>
+      isMy ? 'အသိပေးချက် အသစ်မရှိသေးပါ။' : 'You are all caught up.';
+  String get forgotPasswordLink =>
+      isMy ? 'စကားဝှက် မေ့နေပါသလား?' : 'Forgot Password?';
+  String get resetPasswordTitle =>
+      isMy ? 'စကားဝှက် အသစ်ပြန်သတ်မှတ်ရန်' : 'Reset Password';
+  String get resetPasswordStep1Desc => isMy
+      ? 'သင်၏အီးမေးလ်သို့ ဂဏန်း ၆ လုံးပါ OTP ကုဒ်ပေးပို့ပေးပါမည်။'
+      : 'Enter your work email to receive a 6-digit password reset code.';
+  String get sendResetCodeBtn =>
+      isMy ? 'OTP ကုဒ်ပို့မည်' : 'Send 6-Digit Code';
+  String get resetCodeLabel =>
+      isMy ? 'OTP ကုဒ် (ဂဏန်း ၆ လုံး)' : '6-Digit Reset Code';
+  String get resetCodeValidation =>
+      isMy ? 'ဂဏန်း ၆ လုံး ထည့်သွင်းပါ' : 'Enter the 6-digit code';
+  String get resetPasswordBtn =>
+      isMy ? 'စကားဝှက် ပြောင်းလဲမည်' : 'Reset Password';
+  String get fieldWorkRemarkLabel =>
+      isMy ? 'ပြင်ပတာဝန် မှတ်ချက် (ရွေးချယ်)' : 'Field Work Note (Optional)';
+  String get fieldWorkRemarkHint => isMy
+      ? 'ဥပမာ - Customer တွေ့ဆုံပွဲ (သို့) Site အမည်'
+      : 'e.g., Client visit or off-site location';
+  String get selfieFlaggedTitle =>
+      isMy ? 'HR မှ ယနေ့ Selfie ကို စစ်ဆေးမှတ်သားထားသည်' : 'HR Flagged Check-In Selfie';
+  String get flaggedBadge => isMy ? 'စစ်ဆေးရန်' : 'FLAGGED';
+  String get pushAlertsLabel =>
+      isMy ? 'အသိပေးချက် Alert များ ဖွင့်ထားရန်' : 'Mobile Alert Notifications';
+  String get pushAlertsSubtitle => isMy
+      ? 'ခွင့်/OT အတည်ပြုချက် နှင့် ရုံးတက်သတိပေးချက်များ လက်ခံရန်'
+      : 'Receive leave, OT approvals, and shift reminders';
+  String get scanQrCheckInBtn =>
+      isMy ? 'ရုံး Kiosk QR ဖတ်၍ Check-In ဝင်မည်' : 'Indoor QR Kiosk Check-In';
+  String get scanQrTitle =>
+      isMy ? 'ရုံး Reception QR Code ကို Scan ဖတ်ပါ' : 'Scan Office Reception QR';
+  String get scanQrHint => isMy
+      ? 'ရုံးအဝင် Screen ပေါ်ရှိ စက္ကန့် ၃၀ ပြောင်း QR Code ကို ချိန်ပါ'
+      : 'Point camera at the live 30-second QR code on Reception display';
+  String get wifiGuardBadge =>
+      isMy ? 'ရုံး Wi-Fi စစ်ဆေးမည်' : 'Office Wi-Fi Required';
+  String get myPayslipsTitle =>
+      isMy ? 'ကျွန်ုပ်၏ လစာစလစ်များ' : 'My Payslips';
+  String get noPayslipsYet =>
+      isMy ? 'ထုတ်ပြန်ပြီးသော လစာစလစ် မရှိသေးပါ။' : 'No published payslips yet.';
+  String get netPayLabel => isMy ? 'အသားတင်လစာ (Net Pay)' : 'Net Pay';
+  String get showAmountsLabel => isMy ? 'ငွေပမာဏ ကြည့်မည်' : 'Show Pay';
+  String get hideAmountsLabel => isMy ? 'ဝှက်ထားမည်' : 'Hide';
+  String get pendingManager =>
+      isMy ? 'မန်နေဂျာ စစ်ဆေးနေဆဲ' : 'Pending Manager';
+  String get managerApprovalsTitle =>
+      isMy ? 'ဌာနဆိုင်ရာ ခွင့်ပြုချက်များ' : 'Team Approvals';
+  String get managerApprovalsSubtitle => isMy
+      ? 'ဝန်ထမ်းများ၏ ခွင့်/OT နှင့် ရုံးတက်မှု စစ်ဆေးရန်'
+      : 'Review leaves, OT, adjustments & team attendance';
+  String get approveToHrBtn => isMy ? 'အတည်ပြုမည် (HR သို့)' : 'Approve to HR';
+  String get rejectBtn => isMy ? 'ငြင်းပယ်မည်' : 'Reject';
+  String get noPendingApprovals => isMy
+      ? 'စစ်ဆေးရန် တောင်းဆိုမှု မရှိသေးပါ။'
+      : 'No pending team requests to review.';
+  String get teamAttendanceTitle =>
+      isMy ? 'ယနေ့ အဖွဲ့ဝင်များ ရုံးတက်မှု' : 'Team Attendance Today';
+  String get myDocumentsTitle =>
+      isMy ? 'ကျွန်ုပ်၏ စာရွက်စာတမ်းများ' : 'My Documents';
+  String get noDocumentsYet =>
+      isMy ? 'HR မှ ထည့်သွင်းထားသော စာရွက်စာတမ်း မရှိသေးပါ။' : 'No HR documents uploaded yet.';
+  String get openDocumentBtn => isMy ? 'ဖွင့်ကြည့်မည်' : 'Open';
+  String get calendarViewLabel => isMy ? 'ပြက္ခဒိန်' : 'Calendar';
+  String get listViewLabel => isMy ? 'စာရင်း' : 'List';
+  String get absentCountLabel => isMy ? 'ပျက်ကွက်' : 'Absent';
+
+  // Phase 6 Global Parity, Error & Overflow-Safe Localization
+  String get retryBtn => isMy ? 'ထပ်မံကြိုးစားမည်' : 'Retry';
+  String get unexpectedErrorMsg => isMy
+      ? 'လုပ်ဆောင်ချက် မအောင်မြင်ပါ။ ထပ်မံကြိုးစားပါ။'
+      : 'Something went wrong. Please try again.';
+  String get sessionExpiredMsg => isMy
+      ? 'အကောင့်ဝင်ရောက်မှု သက်တမ်းကုန်ဆုံးသွားပါပြီ။ ပြန်လည်ဝင်ရောက်ပါ။'
+      : 'Your session has expired. Please sign in again.';
+  String get subscriptionExpiredBanner => isMy
+      ? 'ကုမ္ပဏီ Subscription သက်တမ်းကုန်ဆုံးနေပါသည်။ HR Admin ထံ ဆက်သွယ်ပါ။'
+      : 'Company subscription has expired. Please ask your HR Admin to renew.';
+  String get inactiveAccountTitle => isMy
+      ? 'သင်၏ဝန်ထမ်းအကောင့်ကို ပိတ်ထားပါသည်'
+      : 'Account Inactive';
+  String get deviceNotBound =>
+      isMy ? 'ဖုန်းချိတ်ဆက်မထားသေးပါ' : 'Not bound yet';
+  String get howToResolveLabel =>
+      isMy ? 'ဖြေရှင်းရန်နည်းလမ်း:' : 'How to resolve:';
+  String currentPhoneIdLabel(String id) =>
+      isMy ? 'လက်ရှိဖုန်း ID: $id' : 'Current Phone ID: $id';
+
+  // Home / GPS / QR / Offline Queue
+  String get offlineQueuedBanner => isMy
+      ? 'အင်တာနက်မရှိသဖြင့် Check-In ကို သိမ်းဆည်းထားပါသည်။ လိုင်းမိချိန်တွင် Sync နှိပ်ပါ။'
+      : 'Offline check-in queued. Tap Sync when connected.';
+  String get syncNowBtn => isMy ? 'Sync လုပ်မည်' : 'Sync Now';
+  String get offlineSavedSuccess => isMy
+      ? 'အင်တာနက်မရှိသဖြင့် Check-In ကို ဖုန်းထဲသို့ သိမ်းဆည်းပြီးပါပြီ။'
+      : 'No internet — Check-in saved offline and will sync when online.';
+  String get offlineSyncedSuccess => isMy
+      ? 'Offline Check-In ကို အောင်မြင်စွာ Sync လုပ်ပြီးပါပြီ။'
+      : 'Offline check-in synced successfully!';
+  String get checkedInSuccess => isMy
+      ? 'ရုံးတက်မှတ်တမ်း အောင်မြင်စွာ သွင်းပြီးပါပြီ။'
+      : 'Checked in successfully!';
+  String get qrCheckedInSuccess => isMy
+      ? 'QR Kiosk ဖြင့် ရုံးတက်မှတ်တမ်း အောင်မြင်စွာ သွင်းပြီးပါပြီ။'
+      : 'Checked in via Office QR Kiosk!';
+  String get checkedOutSuccess => isMy
+      ? 'ရုံးဆင်းမှတ်တမ်း အောင်မြင်စွာ သွင်းပြီးပါပြီ။'
+      : 'Checked out successfully!';
+  String get gpsFetchFailedMsg => isMy
+      ? 'GPS တည်နေရာ ရယူ၍မရပါ။ GPS ဖွင့်ပြီး ထပ်မံစစ်ဆေးပါ။'
+      : 'Failed to retrieve GPS coordinates.';
+  String get gpsDisabledError => isMy
+      ? 'GPS တည်နေရာ ဝန်ဆောင်မှု ပိတ်ထားပါသည်။ ကျေးဇူးပြု၍ GPS ဖွင့်ပေးပါ။'
+      : 'Location services (GPS) are disabled. Please enable GPS to continue.';
+  String get gpsDeniedError => isMy
+      ? 'တည်နေရာ ခွင့်ပြုချက် မပေးထားပါ။ ကျေးဇူးပြု၍ Location Access ခွင့်ပြုပါ။'
+      : 'Location permission was denied. Please grant location access.';
+  String get gpsPermanentDeniedError => isMy
+      ? 'Location ခွင့်ပြုချက်ကို အမြဲပိတ်ထားပါသည်။ ဖုန်း Settings တွင် ပြန်ဖွင့်ပေးပါ။'
+      : 'Location permission is permanently denied. Enable it in device settings.';
+  String get outsideRangeBlockedHint => isMy
+      ? 'ရုံးနယ်မြေပြင်ပဖြစ်နေ၍ Field Work ဖွင့်ပါ (သို့) QR Kiosk သုံးပါ'
+      : 'Move inside office radius, enable Field Work, or scan Kiosk QR.';
+  String get qrSelfieTitle =>
+      isMy ? 'QR Check-In Selfie ရိုက်မည်လား?' : 'Add Check-In Selfie?';
+  String get qrSelfieBody => isMy
+      ? 'Kiosk QR ဖြင့် ရုံးတက်ရာတွင် မျက်နှာဓာတ်ပုံ Selfie တွဲတင်လိုပါသလား (သို့) ကျော်သွားမည်လား?'
+      : 'Take a quick selfie for HR verification, or skip to check in immediately.';
+  String get takeSelfieBtn => isMy ? 'Selfie ရိုက်မည်' : 'Take Selfie';
+  String get skipAndCheckInBtn =>
+      isMy ? 'ကျော်၍ Check-In ဝင်မည်' : 'Skip & Check In';
+  String get qrScannerErrorMsg => isMy
+      ? 'ကင်မရာ ဖွင့်၍မရပါ — QR ဖတ်ရန် ကင်မရာခွင့်ပြုချက် ဖွင့်ပေးပါ။'
+      : 'Camera access failed. Enable camera permission to scan the kiosk QR.';
+
+  // Attendance Calendar & Day Detail
+  List<String> get shortWeekdayHeaders => isMy
+      ? const ['လာ', 'ဂါ', 'ဟူး', 'တေး', 'ကြာ', 'နေ', 'နွေ']
+      : const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  String get legendPresent => isMy ? 'P တက်' : 'P Present';
+  String get legendLate => isMy ? 'L နောက်ကျ' : 'L Late';
+  String get legendHalfDay => isMy ? 'H½ တစ်ဝက်' : 'H½ Half';
+  String get legendAbsent => isMy ? 'A ပျက်' : 'A Absent';
+  String get legendLeave => isMy ? 'LV ခွင့်' : 'LV Leave';
+  String get legendHoliday => isMy ? 'H ပိတ်ရက်' : 'H Holiday';
+  String get legendOff => isMy ? 'OFF နားရက်' : 'OFF';
+  String get workTimeLabel => isMy ? 'အလုပ်ချိန်' : 'Work Time';
+  String get fieldWorkNoteLabel =>
+      isMy ? 'ပြင်ပတာဝန် မှတ်ချက်' : 'Field Work Note';
+  String get auditNoteLabel => isMy ? 'HR မှတ်ချက်' : 'HR Audit Note';
+  String get viewSelfieBtn => isMy ? 'Selfie ဓာတ်ပုံကြည့်ရန်' : 'View Selfie';
+  String get leaveDayPrefix => isMy ? 'ခွင့်' : 'Leave';
+  String get holidayLabel => isMy ? 'ရုံးပိတ်ရက်' : 'Holiday';
+  String get offDayLabel => isMy ? 'နားရက် / ပိတ်ရက်' : 'Off Day / Weekend';
+  String get notEmployedLabel =>
+      isMy ? 'အလုပ်စတင်ခြင်းမရှိသေး' : 'Not Employed';
+  String get upcomingLabel => isMy ? 'လာမည့်ရက်' : 'Upcoming';
+  String get absentDayDesc => isMy
+      ? 'ဤအလုပ်လုပ်ရက်တွင် Check-In မှတ်တမ်း မရှိပါ။'
+      : 'No check-in recorded for this working day.';
+  String get offDayDesc => isMy
+      ? 'သတ်မှတ်ထားသော အလုပ်နားရက် ဖြစ်ပါသည်။'
+      : 'Scheduled rest day / weekend.';
+  String get leaveDayDesc =>
+      isMy ? 'အတည်ပြုပြီးသော ခွင့်ရက်ဖြစ်ပါသည်။' : 'Approved leave day.';
+  String get noAttendanceForDay => isMy
+      ? 'ဤနေ့အတွက် ရုံးတက်မှတ်တမ်း မရှိသေးပါ။'
+      : 'No attendance punch for this date.';
+
+  // Leave, OT, Adjustment, Payslip, Documents
+  String unpaidDaysUsedText(int days) =>
+      isMy ? 'လစာမဲ့ခွင့် $days ရက်' : '$days unpaid d used';
+  String get unpaidTag => isMy ? 'လစာမဲ့' : 'Unpaid';
+  String get endDateBeforeStartError => isMy
+      ? 'ပြီးဆုံးရက်သည် စတင်ရက်ထက် နောက်ကျရပါမည်။'
+      : 'End date must be on or after start date.';
+  String get rejectionNoteLabel =>
+      isMy ? 'ငြင်းပယ်ရခြင်း မှတ်ချက်' : 'Rejection Note';
+  String get selectAtLeastOneTimeError => isMy
+      ? 'အဝင် (သို့) အထွက် အချိန်အနည်းဆုံးတစ်ခု ရွေးချယ်ပါ။'
+      : 'Select Check-In and/or Check-Out time to adjust.';
+  String get includeCheckInToggle =>
+      isMy ? 'ရုံးတက်ချိန် ပြင်ဆင်မည်' : 'Adjust Check-In Time';
+  String get includeCheckOutToggle =>
+      isMy ? 'ရုံးဆင်းချိန် ပြင်ဆင်မည်' : 'Adjust Check-Out Time';
+  String get grossPayLabel =>
+      isMy ? 'စုစုပေါင်းလစာ (Gross)' : 'Gross Pay';
+  String get baseAndAllowancesLabel =>
+      isMy ? 'အခြေခံလစာ + ထောက်ပံ့ကြေး' : 'Base + Allowances';
+  String otAndBonusLabel(double hours) => isMy
+      ? 'အချိန်ပို (${hours}h) + ဘောနပ်စ်'
+      : 'Overtime (${hours}h) + Bonus';
+  String get ssbDeductionLabel =>
+      isMy ? 'လူမှုဖူလုံရေး (SSB)' : 'SSB Deduction';
+  String get taxDeductionLabel =>
+      isMy ? 'ဝင်ငွေခွန် (Income Tax)' : 'Income Tax';
+  String get lateDeductionLabel =>
+      isMy ? 'နောက်ကျဖြတ်တောက်ငွေ' : 'Late Deduction';
+  String get absentDeductionLabel =>
+      isMy ? 'ပျက်ကွက်ဖြတ်တောက်ငွေ' : 'Absent Deduction';
+  String get otherDeductionLabel =>
+      isMy ? 'အခြားဖြတ်တောက်ငွေ' : 'Other Deductions';
+  String get totalDeductionsLabel =>
+      isMy ? 'စုစုပေါင်း ဖြတ်တောက်ငွေ' : 'Total Deductions';
+  String get printPayslipBtn =>
+      isMy ? 'စလစ်ဖွင့် / Print ထုတ်ရန်' : 'Printable Payslip';
+  String get expiresPrefix => isMy ? 'သက်တမ်းကုန်:' : 'Expires:';
+  String get unableToOpenFileMsg => isMy
+      ? 'ဖိုင်ကို ဖွင့်၍မရပါ။ နောက်တစ်ကြိမ် ထပ်စမ်းကြည့်ပါ။'
+      : 'Unable to open file on this device.';
+  String categoryLabel(String cat) {
+    if (!isMy) return cat;
+    switch (cat) {
+      case '':
+        return all;
+      case 'General':
+        return 'အထွေထွေ';
+      case 'Attendance':
+        return 'ရုံးတက်မှု';
+      case 'Leave':
+        return 'ခွင့်';
+      case 'Code of Conduct':
+        return 'ကျင့်ဝတ်စည်းကမ်း';
+      default:
+        return cat;
+    }
+  }
+
+  // Manager Portal & App Update Check
+  String get managerTabLeaves => isMy ? 'ခွင့်များ' : 'Leaves';
+  String get managerTabOvertime => isMy ? 'အချိန်ပို' : 'Overtime';
+  String get managerTabAdjustments => isMy ? 'မေ့လျော့မှု' : 'Missed Punch';
+  String get managerTabTeamToday => isMy ? 'ယနေ့အဖွဲ့' : 'Team Today';
+  String get statTeamLabel => isMy ? 'အဖွဲ့ဝင်' : 'Team';
+  String get statPendingLabel => isMy ? 'စောင့်ဆိုင်း' : 'Pending';
+  String get approveFinalBtn =>
+      isMy ? 'အပြီးသတ် အတည်ပြုမည်' : 'Approve Final';
+  String get companyWideScopeLabel =>
+      isMy ? 'ကုမ္ပဏီတစ်ခုလုံး (HR/Admin)' : 'Company-Wide (Admin)';
+  String get managedDeptsPrefix =>
+      isMy ? 'စီမံခန့်ခွဲသည့် ဌာန:' : 'Managed Depts:';
+  String get optionalNoteHint =>
+      isMy ? 'ဝန်ထမ်းအတွက် မှတ်ချက် (ရွေးချယ်)...' : 'Optional note for employee...';
+  String approvedRequestSnack(bool isAdmin) => isAdmin
+      ? (isMy ? 'တောင်းဆိုမှုကို အပြီးသတ် အတည်ပြုပြီးပါပြီ။' : 'Request finally approved.')
+      : (isMy ? 'အတည်ပြုပြီး HR ထံ ဆက်လက်ပေးပို့ပြီးပါပြီ။' : 'Approved and forwarded to HR.');
+  String get rejectedRequestSnack =>
+      isMy ? 'တောင်းဆိုမှုကို ငြင်းပယ်လိုက်ပါသည်။' : 'Request rejected.';
+  String get noTeamCheckInsToday =>
+      isMy ? 'ရုံးတက်မှတ်တမ်း မရှိသေးပါ။' : 'No team check-ins recorded for this date.';
+  String get checkForUpdatesTitle =>
+      isMy ? 'အက်ပ်ဗားရှင်း စစ်ဆေးရန်' : 'Check for App Updates';
+  String get upToDateMsg =>
+      isMy ? 'နောက်ဆုံးထွက် ဗားရှင်းကို အသုံးပြုနေပါသည်။' : 'You are running the latest version.';
 }

@@ -21,8 +21,8 @@ class ProfileRepositoryImpl implements ProfileRepository {
       );
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to load profile details. Please try again.'));
     }
   }
 
@@ -41,8 +41,8 @@ class ProfileRepositoryImpl implements ProfileRepository {
       return Right(updated);
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to update profile. Please try again.'));
     }
   }
 
@@ -61,8 +61,8 @@ class ProfileRepositoryImpl implements ProfileRepository {
       return const Right(null);
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to change password. Please try again.'));
     }
   }
 }

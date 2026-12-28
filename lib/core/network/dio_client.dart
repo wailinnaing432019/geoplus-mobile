@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import '../constants/api_endpoints.dart';
 import '../constants/app_config.dart';
 import '../security/device_info_service.dart';
 import '../storage/secure_storage_service.dart';
@@ -8,6 +10,7 @@ class DioClient {
   DioClient({
     required SecureStorageService storageService,
     required DeviceInfoService deviceInfoService,
+    this.onUnauthorized,
   }) : _dio = Dio(
           BaseOptions(
             baseUrl: AppConfig.baseUrl,
@@ -31,7 +34,19 @@ class DioClient {
 
           handler.next(options);
         },
-        onError: (error, handler) {
+        onError: (error, handler) async {
+          final statusCode = error.response?.statusCode;
+          final path = error.requestOptions.path;
+          final isAuthAttempt = path == ApiEndpoints.login ||
+              path == ApiEndpoints.forgotPassword ||
+              path == ApiEndpoints.resetPassword ||
+              path == ApiEndpoints.logout;
+
+          if (statusCode == 401 && !isAuthAttempt) {
+            await storageService.clearAuthSession();
+            onUnauthorized?.call();
+          }
+
           handler.next(error);
         },
       ),
@@ -39,13 +54,19 @@ class DioClient {
   }
 
   final Dio _dio;
+  VoidCallback? onUnauthorized;
 
   Future<Response<dynamic>> get(
     String path, {
     Map<String, dynamic>? queryParameters,
+    ResponseType? responseType,
   }) async {
     try {
-      return await _dio.get<dynamic>(path, queryParameters: queryParameters);
+      return await _dio.get<dynamic>(
+        path,
+        queryParameters: queryParameters,
+        options: responseType != null ? Options(responseType: responseType) : null,
+      );
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
     }

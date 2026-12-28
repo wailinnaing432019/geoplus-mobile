@@ -5,16 +5,19 @@ import 'package:intl/intl.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../auth/domain/entities/shift_entity.dart';
+import '../../../auth/domain/entities/user_entity.dart';
 
 class LiveClockCard extends ConsumerStatefulWidget {
   const LiveClockCard({
     super.key,
     required this.employeeName,
     this.shift,
+    this.todaySchedule,
   });
 
   final String employeeName;
   final ShiftEntity? shift;
+  final TodayScheduleEntity? todaySchedule;
 
   @override
   ConsumerState<LiveClockCard> createState() => _LiveClockCardState();
@@ -48,6 +51,32 @@ class _LiveClockCardState extends ConsumerState<LiveClockCard> {
     final timeStr = DateFormat('HH:mm:ss').format(_now);
     final dateStr = DateFormat('EEEE, MMM d, y').format(_now);
     final shift = widget.shift;
+    final todaySchedule = widget.todaySchedule;
+
+    String scheduleText;
+    if (todaySchedule != null) {
+      if (todaySchedule.startTime != null && todaySchedule.endTime != null) {
+        final st = todaySchedule.startTime!.length >= 5
+            ? todaySchedule.startTime!.substring(0, 5)
+            : todaySchedule.startTime!;
+        final et = todaySchedule.endTime!.length >= 5
+            ? todaySchedule.endTime!.substring(0, 5)
+            : todaySchedule.endTime!;
+        scheduleText = '${todaySchedule.label} ($st - $et)';
+      } else {
+        scheduleText = todaySchedule.label;
+      }
+    } else if (shift != null) {
+      final st = shift.startTime.length >= 5
+          ? shift.startTime.substring(0, 5)
+          : shift.startTime;
+      final et = shift.endTime.length >= 5
+          ? shift.endTime.substring(0, 5)
+          : shift.endTime;
+      scheduleText = '${shift.name} ($st - $et)';
+    } else {
+      scheduleText = s.noShiftAssigned;
+    }
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -97,9 +126,7 @@ class _LiveClockCardState extends ConsumerState<LiveClockCard> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    shift != null
-                        ? '${shift.name} (${shift.startTime.substring(0, 5)} - ${shift.endTime.substring(0, 5)})'
-                        : s.noShiftAssigned,
+                    scheduleText,
                     style: const TextStyle(color: Colors.white, fontSize: 12.5),
                   ),
                 ),

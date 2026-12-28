@@ -2,6 +2,7 @@ import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../auth/data/models/user_model.dart';
 import '../models/leave_request_model.dart';
+import '../models/leave_type_model.dart';
 
 class LeaveRemoteDataSource {
   LeaveRemoteDataSource(this._dioClient);
@@ -44,5 +45,15 @@ class LeaveRemoteDataSource {
     final response = await _dioClient.get(ApiEndpoints.leaveBalances);
     final envelope = response.data as Map<String, dynamic>;
     return LeaveBalanceModel.fromJson(envelope['data'] as Map<String, dynamic>);
+  }
+
+  Future<List<LeaveTypeModel>> getLeaveTypes() async {
+    final response = await _dioClient.get(ApiEndpoints.leaveTypes);
+    final envelope = response.data as Map<String, dynamic>;
+    final list = envelope['data'] as List<dynamic>? ?? const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(LeaveTypeModel.fromJson)
+        .toList();
   }
 }

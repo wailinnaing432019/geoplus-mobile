@@ -26,14 +26,25 @@ class ProfileNotifier extends AsyncNotifier<ProfileSummaryEntity?> {
       return null;
     }
 
+    final hardwareId = authState?.deviceId?.isNotEmpty == true
+        ? authState!.deviceId!
+        : await ref.read(deviceInfoServiceProvider).getDeviceId();
+
+    return ProfileSummaryEntity(
+      user: authState!.user!,
+      hardwareDeviceId: hardwareId,
+    );
+  }
+
+  Future<void> refresh() async {
     final repo = ref.read(profileRepositoryProvider);
     final result = await repo.getProfileSummary();
-    return result.fold(
-      (_) => ProfileSummaryEntity(
-        user: authState!.user!,
-        hardwareDeviceId: authState.deviceId ?? 'Unknown',
-      ),
-      (summary) => summary,
+    await result.fold(
+      (failure) async {},
+      (summary) async {
+        await ref.read(authProvider.notifier).updateUserLocal(summary.user);
+        state = AsyncData(summary);
+      },
     );
   }
 

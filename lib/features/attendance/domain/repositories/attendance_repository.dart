@@ -10,6 +10,15 @@ abstract interface class AttendanceRepository {
     required double longitude,
     required bool isMocked,
     required bool isFieldWork,
+    String? fieldWorkRemark,
+    String? wifiBssid,
+    String? photoPath,
+  });
+
+  Future<Either<Failure, AttendanceEntity>> qrCheckIn({
+    required String qrToken,
+    double? latitude,
+    double? longitude,
     String? photoPath,
   });
 
@@ -20,6 +29,11 @@ abstract interface class AttendanceRepository {
   });
 
   Future<Either<Failure, List<AttendanceEntity>>> getMonthlyHistory({
+    required int year,
+    required int month,
+  });
+
+  Future<Either<Failure, AttendanceCalendarPayload>> getMonthlyCalendar({
     required int year,
     required int month,
   });

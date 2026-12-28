@@ -15,11 +15,23 @@ class SecureLocationReading {
   final bool isMocked;
 }
 
+enum LocationSecurityIssue {
+  gpsDisabled,
+  permissionDenied,
+  permissionDeniedForever,
+  fakeGpsDetected,
+}
+
 class LocationSecurityException implements Exception {
-  const LocationSecurityException(this.message, {this.isMocked = false});
+  const LocationSecurityException(
+    this.message, {
+    this.isMocked = false,
+    this.issue,
+  });
 
   final String message;
   final bool isMocked;
+  final LocationSecurityIssue? issue;
 
   Failure toFailure() {
     if (isMocked) {
@@ -36,6 +48,7 @@ class LocationSecurityService {
     if (!serviceEnabled) {
       throw const LocationSecurityException(
         'Location services (GPS) are disabled. Please enable GPS to continue.',
+        issue: LocationSecurityIssue.gpsDisabled,
       );
     }
 
@@ -47,12 +60,14 @@ class LocationSecurityService {
     if (permission == LocationPermission.denied) {
       throw const LocationSecurityException(
         'Location permission was denied. Please grant location access.',
+        issue: LocationSecurityIssue.permissionDenied,
       );
     }
 
     if (permission == LocationPermission.deniedForever) {
       throw const LocationSecurityException(
         'Location permission is permanently denied. Enable it in device settings.',
+        issue: LocationSecurityIssue.permissionDeniedForever,
       );
     }
 
@@ -77,6 +92,7 @@ class LocationSecurityService {
       throw const LocationSecurityException(
         'Fake GPS / Mock Location detected. Disable mock location apps to check in.',
         isMocked: true,
+        issue: LocationSecurityIssue.fakeGpsDetected,
       );
     }
     return reading;

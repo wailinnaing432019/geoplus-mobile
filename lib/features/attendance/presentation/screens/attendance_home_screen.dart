@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/providers/locale_provider.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../engagement/domain/entities/engagement_entities.dart';
 import '../../../engagement/presentation/providers/engagement_provider.dart';
@@ -11,12 +12,17 @@ import '../../../engagement/presentation/screens/announcements_screen.dart';
 import '../../../engagement/presentation/screens/company_rules_screen.dart';
 import '../../../engagement/presentation/screens/directory_screen.dart';
 import '../../../engagement/presentation/screens/holidays_screen.dart';
+import '../../../manager/manager_screen.dart';
+import '../../../notifications/presentation/providers/notifications_provider.dart';
+import '../../../notifications/presentation/screens/notifications_sheet.dart';
+import '../../../payroll/presentation/screens/my_payslips_screen.dart';
 import '../../../requests/presentation/screens/adjustment_screen.dart';
 import '../../../requests/presentation/screens/overtime_screen.dart';
 import '../providers/attendance_provider.dart';
 import '../widgets/fake_gps_banner.dart';
 import '../widgets/geofence_status_card.dart';
 import '../widgets/live_clock_card.dart';
+import 'qr_scanner_screen.dart';
 
 class AttendanceHomeScreen extends ConsumerWidget {
   const AttendanceHomeScreen({super.key});
@@ -74,6 +80,66 @@ class AttendanceHomeScreen extends ConsumerWidget {
         .checkIn(photoPath: selfie?.path);
   }
 
+  Future<void> _handleQrCheckIn(
+    BuildContext context,
+    WidgetRef ref,
+    AppStrings s,
+  ) async {
+    final scanned = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => QrScannerScreen(
+          title: s.scanQrTitle,
+          hint: s.scanQrHint,
+        ),
+      ),
+    );
+    if (scanned == null || scanned.trim().isEmpty || !context.mounted) return;
+
+    XFile? selfie;
+    final takeSelfie = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.qrSelfieTitle),
+        content: Text(s.qrSelfieBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(s.skipAndCheckInBtn),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.emerald),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(s.takeSelfieBtn),
+          ),
+        ],
+      ),
+    );
+
+    if (!context.mounted) return;
+    if (takeSelfie == true) {
+      try {
+        selfie = await ImagePicker().pickImage(
+          source: ImageSource.camera,
+          preferredCameraDevice: CameraDevice.front,
+          maxWidth: 1080,
+          maxHeight: 1080,
+          imageQuality: 75,
+        );
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(s.cameraUnavailableMsg)),
+          );
+        }
+      }
+    }
+
+    if (!context.mounted) return;
+    await ref
+        .read(attendanceDashboardProvider.notifier)
+        .qrCheckIn(qrToken: scanned.trim(), photoPath: selfie?.path);
+  }
+
   HolidayEntity? _findNextHoliday(List<HolidayEntity> holidays) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -101,6 +167,9 @@ class AttendanceHomeScreen extends ConsumerWidget {
         announcementsAsync.asData?.value.firstOrNull;
     final nextHoliday =
         _findNextHoliday(holidaysAsync.asData?.value ?? const []);
+    final notifState =
+        ref.watch(notificationsProvider).asData?.value ?? const NotificationsState();
+    final unreadNotifs = notifState.unreadCount;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -109,27 +178,116 @@ class AttendanceHomeScreen extends ConsumerWidget {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         actions: [
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              IconButton(
+                tooltip: s.notificationsTitle,
+                icon: const Icon(Icons.notifications_outlined),
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.white,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(20)),
+                  ),
+                  builder: (_) => const NotificationsSheet(),
+                ),
+              ),
+              if (unreadNotifs > 0)
+                Positioned(
+                  right: 8,
+                  top: 8,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.danger,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        unreadNotifs > 9 ? '9+' : '$unreadNotifs',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
           IconButton(
             icon: const Icon(Icons.sync_rounded),
             onPressed: () {
               ref.read(attendanceDashboardProvider.notifier).refreshAll();
               ref.invalidate(announcementsProvider);
               ref.invalidate(holidaysProvider);
+              ref.read(notificationsProvider.notifier).refresh();
             },
           ),
         ],
       ),
       body: dashboardAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(child: Text(err.toString())),
+        error: (_, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  s.unexpectedErrorMsg,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.textMuted),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.emerald,
+                  ),
+                  onPressed: () => ref.invalidate(attendanceDashboardProvider),
+                  child: Text(s.retryBtn),
+                ),
+              ],
+            ),
+          ),
+        ),
         data: (state) {
           final today = state.todayAttendance;
-          final canCheckIn =
-              today == null && !state.isFakeGpsDetected && !state.isSubmitting;
-          final canCheckOut = today != null &&
-              !today.hasCheckedOut &&
+          final isNotEmployed =
+              user?.todaySchedule?.status == 'not_employed';
+          final isAccountInactive = user != null && !user.isActive;
+          final branch = user?.activeBranch;
+          final withinGeofence = branch == null ||
+              (state.distanceMeters != null &&
+                  state.distanceMeters! <= branch.radiusMeters);
+          final isBlockedByGeofence =
+              !state.isFieldWork && branch != null && !withinGeofence;
+          final companySubExpired = state.isSubscriptionExpired ||
+              user?.company?.status == 'expired' ||
+              user?.company?.status == 'suspended';
+
+          final canBaseAction = !isNotEmployed &&
+              !isAccountInactive &&
               !state.isFakeGpsDetected &&
-              !state.isSubmitting;
+              !state.isSubmitting &&
+              !companySubExpired;
+
+          final canCheckIn =
+              today == null && canBaseAction && !isBlockedByGeofence;
+          final canQrCheckIn = today == null &&
+              canBaseAction &&
+              (branch?.kioskQrEnabled ?? true) &&
+              (user?.company?.hasFeature('kiosk_qr_enabled', fallback: true) ??
+                  true);
+          final canCheckOut =
+              today != null && !today.hasCheckedOut && canBaseAction;
 
           return RefreshIndicator(
             onRefresh: () async {
@@ -138,6 +296,7 @@ class AttendanceHomeScreen extends ConsumerWidget {
                   .refreshAll();
               ref.invalidate(announcementsProvider);
               ref.invalidate(holidaysProvider);
+              await ref.read(notificationsProvider.notifier).refresh();
             },
             child: ListView(
               padding: const EdgeInsets.all(16),
@@ -145,7 +304,30 @@ class AttendanceHomeScreen extends ConsumerWidget {
                 LiveClockCard(
                   employeeName: user?.name ?? 'Employee',
                   shift: user?.shift,
+                  todaySchedule: user?.todaySchedule,
                 ),
+                if (companySubExpired) ...[
+                  const SizedBox(height: 12),
+                  _StatusBanner(
+                    message: s.subscriptionExpiredBanner,
+                    isError: true,
+                  ),
+                ],
+                if (isAccountInactive) ...[
+                  const SizedBox(height: 12),
+                  _StatusBanner(
+                    message: s.inactiveAccountTitle,
+                    isError: true,
+                  ),
+                ],
+                if (isNotEmployed) ...[
+                  const SizedBox(height: 12),
+                  _StatusBanner(
+                    message:
+                        '${s.notEmployedTitle}: ${user?.todaySchedule?.label ?? ''}',
+                    isError: true,
+                  ),
+                ],
                 const SizedBox(height: 14),
                 if (pinnedAnnouncement != null) ...[
                   _PinnedAnnouncementBanner(
@@ -187,17 +369,17 @@ class AttendanceHomeScreen extends ConsumerWidget {
                       children: [
                         const Icon(
                           Icons.cloud_upload_outlined,
-                          color: Color(0xFF059669),
+                          color: AppColors.emerald,
                           size: 20,
                         ),
                         const SizedBox(width: 10),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Offline check-in queued. Tap Sync when connected.',
-                            style: TextStyle(
+                            s.offlineQueuedBanner,
+                            style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF065F46),
+                              color: AppColors.emeraldDeep,
                             ),
                           ),
                         ),
@@ -207,7 +389,7 @@ class AttendanceHomeScreen extends ConsumerWidget {
                               : () => ref
                                   .read(attendanceDashboardProvider.notifier)
                                   .syncPendingCheckIn(),
-                          child: const Text('Sync Now'),
+                          child: Text(s.syncNowBtn),
                         ),
                       ],
                     ),
@@ -230,13 +412,18 @@ class AttendanceHomeScreen extends ConsumerWidget {
                 ],
                 GeofenceStatusCard(
                   dashboardState: state,
-                  branch: user?.branch,
+                  branch: user?.activeBranch,
+                  branchOverridden:
+                      user?.todaySchedule?.branchOverridden ?? false,
                   onRefreshLocation: () => ref
                       .read(attendanceDashboardProvider.notifier)
                       .refreshLocation(),
                   onToggleFieldWork: (val) => ref
                       .read(attendanceDashboardProvider.notifier)
                       .toggleFieldWork(val),
+                  onFieldWorkRemarkChanged: (val) => ref
+                      .read(attendanceDashboardProvider.notifier)
+                      .setFieldWorkRemark(val),
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -281,7 +468,7 @@ class AttendanceHomeScreen extends ConsumerWidget {
                           textAlign: TextAlign.center,
                         ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF0F766E),
+                          backgroundColor: AppColors.emeraldDark,
                           padding: const EdgeInsets.symmetric(
                             vertical: 15,
                             horizontal: 8,
@@ -294,8 +481,58 @@ class AttendanceHomeScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
+                if (today == null &&
+                    isBlockedByGeofence &&
+                    canBaseAction &&
+                    !state.isLoadingLocation) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    s.outsideRangeBlockedHint,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.amberDark,
+                    ),
+                  ),
+                ],
+                if (canQrCheckIn) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () => _handleQrCheckIn(context, ref, s),
+                    icon: const Icon(
+                      Icons.qr_code_scanner_rounded,
+                      color: AppColors.emerald,
+                    ),
+                    label: Text(
+                      s.scanQrCheckInBtn,
+                      style: const TextStyle(
+                        color: AppColors.emeraldDark,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      side: const BorderSide(color: AppColors.emeraldBorder),
+                      backgroundColor: AppColors.emeraldLight,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 if (today != null) ...[
+                  if (today.selfieStatus == 'flagged') ...[
+                    _StatusBanner(
+                      message: today.auditNote != null &&
+                              today.auditNote!.isNotEmpty
+                          ? '${s.selfieFlaggedTitle}: ${today.auditNote}'
+                          : s.selfieFlaggedTitle,
+                      isError: true,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   Card(
                     elevation: 0,
                     color: Colors.white,
@@ -311,14 +548,17 @@ class AttendanceHomeScreen extends ConsumerWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                s.todayAttendance,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 15,
-                                  color: Color(0xFF1E293B),
+                              Expanded(
+                                child: Text(
+                                  s.todayAttendance,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
+                                    color: AppColors.textHeading,
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Chip(
                                 label: Text(
                                   s.statusLabel(today.status),
@@ -358,6 +598,56 @@ class AttendanceHomeScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                 ],
+                if (user?.isManager ?? false) ...[
+                  Card(
+                    elevation: 0,
+                    color: const Color(0xFFECFDF5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: const BorderSide(color: Color(0xFFA7F3D0)),
+                    ),
+                    child: ListTile(
+                      leading: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF059669),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.fact_check_outlined,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                      title: Text(
+                        s.managerApprovalsTitle,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF065F46),
+                        ),
+                      ),
+                      subtitle: Text(
+                        s.managerApprovalsSubtitle,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF047857),
+                        ),
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_right_rounded,
+                        color: Color(0xFF059669),
+                      ),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const ManagerInboxScreen(),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 Text(
                   s.quickActions,
                   style: const TextStyle(
@@ -373,8 +663,17 @@ class AttendanceHomeScreen extends ConsumerWidget {
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  childAspectRatio: 1.05,
+                  childAspectRatio: 0.90,
                   children: [
+                    _QuickActionTile(
+                      icon: Icons.payments_outlined,
+                      label: s.myPayslipsTitle,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const MyPayslipsScreen(),
+                        ),
+                      ),
+                    ),
                     _QuickActionTile(
                       icon: Icons.more_time_rounded,
                       label: s.actionOvertime,
@@ -642,25 +941,24 @@ class _StatusBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isError ? const Color(0xFFFFF1F2) : const Color(0xFFECFDF5),
+        color: isError ? AppColors.dangerLight : AppColors.emeraldLight,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isError ? const Color(0xFFFDA4AF) : const Color(0xFF6EE7B7),
+          color: isError ? AppColors.dangerBorder : AppColors.emeraldBorder,
         ),
       ),
       child: Row(
         children: [
           Icon(
             isError ? Icons.error_outline : Icons.check_circle_outline,
-            color: isError ? const Color(0xFFE11D48) : const Color(0xFF059669),
+            color: isError ? AppColors.danger : AppColors.emerald,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
               style: TextStyle(
-                color:
-                    isError ? const Color(0xFF9F1239) : const Color(0xFF065F46),
+                color: isError ? AppColors.dangerDark : AppColors.emeraldDeep,
                 fontSize: 13,
               ),
             ),

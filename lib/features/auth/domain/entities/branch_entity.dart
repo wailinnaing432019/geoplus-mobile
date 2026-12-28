@@ -7,6 +7,8 @@ class BranchEntity {
     required this.radiusMeters,
     this.address,
     this.wifiBssid,
+    this.requireWifiBssid = false,
+    this.kioskQrEnabled = true,
   });
 
   final String uuid;
@@ -16,4 +18,6 @@ class BranchEntity {
   final double longitude;
   final int radiusMeters;
   final String? wifiBssid;
+  final bool requireWifiBssid;
+  final bool kioskQrEnabled;
 }

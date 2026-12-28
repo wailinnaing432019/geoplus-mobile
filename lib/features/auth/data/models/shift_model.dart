@@ -8,6 +8,7 @@ class ShiftModel extends ShiftEntity {
     required super.endTime,
     required super.gracePeriodMinutes,
     super.offDays = const [],
+    super.weeklySchedule,
   });
 
   factory ShiftModel.fromJson(Map<String, dynamic> json) {
@@ -15,6 +16,10 @@ class ShiftModel extends ShiftEntity {
     final offDays = rawOffDays is List
         ? rawOffDays.whereType<String>().toList()
         : const <String>[];
+    final rawWeekly = json['weekly_schedule'];
+    final weeklySchedule = rawWeekly is Map<String, dynamic>
+        ? rawWeekly
+        : (rawWeekly is Map ? Map<String, dynamic>.from(rawWeekly) : null);
 
     return ShiftModel(
       uuid: (json['uuid'] as String?) ?? '',
@@ -23,6 +28,7 @@ class ShiftModel extends ShiftEntity {
       endTime: (json['end_time'] as String?) ?? '17:00:00',
       gracePeriodMinutes: (json['grace_period_minutes'] as num?)?.toInt() ?? 15,
       offDays: offDays,
+      weeklySchedule: weeklySchedule,
     );
   }
 
@@ -34,6 +40,7 @@ class ShiftModel extends ShiftEntity {
       'end_time': endTime,
       'grace_period_minutes': gracePeriodMinutes,
       'off_days': offDays,
+      'weekly_schedule': weeklySchedule,
     };
   }
 }

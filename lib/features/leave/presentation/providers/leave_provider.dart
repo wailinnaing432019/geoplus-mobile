@@ -17,18 +17,21 @@ final leaveRepositoryProvider = Provider<LeaveRepository>((ref) {
 class LeaveState {
   const LeaveState({
     this.leaves = const [],
+    this.leaveTypes = const [],
     this.balances,
     this.errorMessage,
     this.isSubmitting = false,
   });
 
   final List<LeaveRequestEntity> leaves;
+  final List<LeaveTypeEntity> leaveTypes;
   final LeaveBalanceEntity? balances;
   final String? errorMessage;
   final bool isSubmitting;
 
   LeaveState copyWith({
     List<LeaveRequestEntity>? leaves,
+    List<LeaveTypeEntity>? leaveTypes,
     LeaveBalanceEntity? balances,
     String? errorMessage,
     bool clearError = false,
@@ -36,6 +39,7 @@ class LeaveState {
   }) {
     return LeaveState(
       leaves: leaves ?? this.leaves,
+      leaveTypes: leaveTypes ?? this.leaveTypes,
       balances: balances ?? this.balances,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       isSubmitting: isSubmitting ?? this.isSubmitting,
@@ -49,10 +53,25 @@ class LeaveNotifier extends AsyncNotifier<LeaveState> {
     final repo = ref.read(leaveRepositoryProvider);
     final res = await repo.getMyLeaves();
     final balRes = await repo.getLeaveBalances();
+    final typesRes = await repo.getLeaveTypes();
+
     final balances = balRes.fold((_) => null, (b) => b);
+    final leaveTypes = typesRes.fold(
+      (_) => const <LeaveTypeEntity>[],
+      (types) => types.where((t) => t.isActive).toList(),
+    );
+
     return res.fold(
-      (failure) => LeaveState(balances: balances, errorMessage: failure.message),
-      (items) => LeaveState(leaves: items, balances: balances),
+      (failure) => LeaveState(
+        balances: balances,
+        leaveTypes: leaveTypes,
+        errorMessage: failure.message,
+      ),
+      (items) => LeaveState(
+        leaves: items,
+        balances: balances,
+        leaveTypes: leaveTypes,
+      ),
     );
   }
 

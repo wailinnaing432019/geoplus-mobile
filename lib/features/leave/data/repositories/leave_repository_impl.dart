@@ -18,8 +18,8 @@ class LeaveRepositoryImpl implements LeaveRepository {
       return Right(result);
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to load leaves. Please try again.'));
     }
   }
 
@@ -40,8 +40,8 @@ class LeaveRepositoryImpl implements LeaveRepository {
       return Right(result);
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to submit leave request. Please try again.'));
     }
   }
 
@@ -52,8 +52,20 @@ class LeaveRepositoryImpl implements LeaveRepository {
       return Right(result);
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to load leave balances. Please try again.'));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<LeaveTypeEntity>>> getLeaveTypes() async {
+    try {
+      final result = await _remoteDataSource.getLeaveTypes();
+      return Right(result);
+    } on ApiException catch (e) {
+      return Left(e.toFailure());
+    } catch (_) {
+      return const Left(ServerFailure('Unable to load leave types. Please try again.'));
     }
   }
 }

@@ -4,6 +4,7 @@ import '../../../../core/constants/app_config.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/providers/locale_provider.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/language_toggle_button.dart';
 import '../../../guide/presentation/screens/onboarding_walkthrough_screen.dart';
 import '../providers/auth_provider.dart';
@@ -27,6 +28,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _openForgotPassword() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => const _ForgotPasswordSheet(),
+    );
   }
 
   Future<void> _submit() async {
@@ -61,21 +74,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       );
     }
 
+    final displayMsg = failure is SubscriptionExpiredFailure
+        ? s.subscriptionExpiredBanner
+        : failure is UnauthorizedFailure
+            ? s.sessionExpiredMsg
+            : failure.message;
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF1F2),
+        color: AppColors.dangerLight,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFFDA4AF)),
+        border: Border.all(color: AppColors.dangerBorder),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: Color(0xFFE11D48)),
+          const Icon(Icons.error_outline, color: AppColors.danger),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              failure.message,
-              style: const TextStyle(color: Color(0xFF9F1239), fontSize: 13),
+              displayMsg,
+              style: const TextStyle(color: AppColors.dangerDark, fontSize: 13),
             ),
           ),
         ],
@@ -216,7 +235,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: _openForgotPassword,
+                                child: Text(
+                                  s.forgotPasswordLink,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF059669),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
                             FilledButton(
                               onPressed: authState.isSubmitting ? null : _submit,
                               style: FilledButton.styleFrom(
@@ -288,6 +322,228 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ForgotPasswordSheet extends ConsumerStatefulWidget {
+  const _ForgotPasswordSheet();
+
+  @override
+  ConsumerState<_ForgotPasswordSheet> createState() =>
+      _ForgotPasswordSheetState();
+}
+
+class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _codeController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
+  bool _codeSent = false;
+  bool _isSubmitting = false;
+  bool _obscure1 = true;
+  bool _obscure2 = true;
+  String? _errorMsg;
+  String? _successMsg;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _codeController.dispose();
+    _passwordController.dispose();
+    _confirmController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendCode() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _isSubmitting = true;
+      _errorMsg = null;
+      _successMsg = null;
+    });
+
+    final res = await ref
+        .read(authRepositoryProvider)
+        .forgotPassword(email: _emailController.text.trim());
+
+    if (!mounted) return;
+    res.fold(
+      (failure) => setState(() {
+        _isSubmitting = false;
+        _errorMsg = failure.message;
+      }),
+      (msg) => setState(() {
+        _isSubmitting = false;
+        _codeSent = true;
+        _successMsg = msg;
+      }),
+    );
+  }
+
+  Future<void> _resetPassword() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _isSubmitting = true;
+      _errorMsg = null;
+    });
+
+    final res = await ref.read(authRepositoryProvider).resetPassword(
+          email: _emailController.text.trim(),
+          code: _codeController.text.trim(),
+          password: _passwordController.text,
+          passwordConfirmation: _confirmController.text,
+        );
+
+    if (!mounted) return;
+    res.fold(
+      (failure) => setState(() {
+        _isSubmitting = false;
+        _errorMsg = failure.message;
+      }),
+      (msg) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(msg),
+            backgroundColor: const Color(0xFF059669),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = ref.watch(localeProvider);
+    final s = AppStrings.of(lang);
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+            Text(
+              s.resetPasswordTitle,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              s.resetPasswordStep1Desc,
+              style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 14),
+            if (_errorMsg != null) ...[
+              Text(
+                _errorMsg!,
+                style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12.5),
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (_successMsg != null) ...[
+              Text(
+                _successMsg!,
+                style: const TextStyle(color: Color(0xFF059669), fontSize: 12.5),
+              ),
+              const SizedBox(height: 10),
+            ],
+            TextFormField(
+              controller: _emailController,
+              enabled: !_codeSent,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: s.workEmail,
+                border: const OutlineInputBorder(),
+              ),
+              validator: (val) => val == null || !val.contains('@')
+                  ? s.emailValidation
+                  : null,
+            ),
+            if (_codeSent) ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _codeController,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                decoration: InputDecoration(
+                  labelText: s.resetCodeLabel,
+                  counterText: '',
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (val) => val == null || val.trim().length != 6
+                    ? s.resetCodeValidation
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _passwordController,
+                obscureText: _obscure1,
+                decoration: InputDecoration(
+                  labelText: s.newPasswordLabel,
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscure1 ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                    ),
+                    onPressed: () => setState(() => _obscure1 = !_obscure1),
+                  ),
+                ),
+                validator: (val) =>
+                    val == null || val.length < 8 ? s.passwordMinError : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _confirmController,
+                obscureText: _obscure2,
+                decoration: InputDecoration(
+                  labelText: s.confirmPasswordLabel,
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscure2 ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                    ),
+                    onPressed: () => setState(() => _obscure2 = !_obscure2),
+                  ),
+                ),
+                validator: (val) => val != _passwordController.text
+                    ? s.passwordMismatchError
+                    : null,
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _isSubmitting
+                  ? null
+                  : (_codeSent ? _resetPassword : _sendCode),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF059669),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: Text(
+                _isSubmitting
+                    ? s.submitting
+                    : (_codeSent ? s.resetPasswordBtn : s.sendResetCodeBtn),
+              ),
+            ),
+          ],
+        ),
+      ),
       ),
     );
   }

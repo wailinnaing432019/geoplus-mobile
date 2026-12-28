@@ -6,6 +6,7 @@ class ShiftEntity {
     required this.endTime,
     required this.gracePeriodMinutes,
     this.offDays = const [],
+    this.weeklySchedule,
   });
 
   final String uuid;
@@ -14,4 +15,5 @@ class ShiftEntity {
   final String endTime;
   final int gracePeriodMinutes;
   final List<String> offDays;
+  final Map<String, dynamic>? weeklySchedule;
 }

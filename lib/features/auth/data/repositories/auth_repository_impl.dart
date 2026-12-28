@@ -39,8 +39,8 @@ class AuthRepositoryImpl implements AuthRepository {
       return Right(result.user);
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to complete authentication request. Please try again.'));
     }
   }
 
@@ -64,8 +64,8 @@ class AuthRepositoryImpl implements AuthRepository {
       return Right(user);
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to complete authentication request. Please try again.'));
     }
   }
 
@@ -86,6 +86,59 @@ class AuthRepositoryImpl implements AuthRepository {
       return UserModel.fromJson(decoded);
     } catch (_) {
       return null;
+    }
+  }
+
+  @override
+  Future<Either<Failure, String>> forgotPassword({required String email}) async {
+    try {
+      final msg = await remoteDataSource.forgotPassword(email: email);
+      return Right(msg);
+    } on ApiException catch (e) {
+      return Left(e.toFailure());
+    } catch (_) {
+      return const Left(ServerFailure('Unable to complete authentication request. Please try again.'));
+    }
+  }
+
+  @override
+  Future<Either<Failure, String>> resetPassword({
+    required String email,
+    required String code,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    try {
+      final msg = await remoteDataSource.resetPassword(
+        email: email,
+        code: code,
+        password: password,
+        passwordConfirmation: passwordConfirmation,
+      );
+      return Right(msg);
+    } on ApiException catch (e) {
+      return Left(e.toFailure());
+    } catch (_) {
+      return const Left(ServerFailure('Unable to complete authentication request. Please try again.'));
+    }
+  }
+
+  @override
+  Future<Either<Failure, UserEntity>> updatePushPreferences({
+    String? fcmToken,
+    bool? pushAlertsEnabled,
+  }) async {
+    try {
+      final user = await remoteDataSource.updatePushPreferences(
+        fcmToken: fcmToken,
+        pushAlertsEnabled: pushAlertsEnabled,
+      );
+      await storageService.saveUserJson(jsonEncode(user.toJson()));
+      return Right(user);
+    } on ApiException catch (e) {
+      return Left(e.toFailure());
+    } catch (_) {
+      return const Left(ServerFailure('Unable to complete authentication request. Please try again.'));
     }
   }
 }

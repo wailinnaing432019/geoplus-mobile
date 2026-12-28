@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_strings.dart';
+import '../network/api_exception.dart';
 import '../providers/locale_provider.dart';
 import '../services/app_update_service.dart';
 
@@ -73,10 +74,14 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
       if (err is DioException && CancelToken.isCancel(err)) {
         return;
       }
+      final s = AppStrings.of(ref.read(localeProvider));
+      final friendly = err is DioException
+          ? ApiException.fromDioException(err).message
+          : s.unexpectedErrorMsg;
       setState(() {
         _isDownloading = false;
         _isOpeningInstaller = false;
-        _errorMessage = err.toString().replaceFirst('Exception: ', '');
+        _errorMessage = friendly;
       });
     }
   }

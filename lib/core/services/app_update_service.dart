@@ -143,11 +143,7 @@ class AppUpdateService {
     );
 
     if (result.type != ResultType.done) {
-      throw Exception(
-        result.message.isNotEmpty
-            ? result.message
-            : 'Unable to open APK installer.',
-      );
+      throw const FormatException('Unable to open APK installer.');
     }
   }
 }

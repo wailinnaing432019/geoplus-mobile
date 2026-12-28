@@ -2,6 +2,13 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/providers/core_providers.dart';
+import '../../../attendance/presentation/providers/attendance_provider.dart';
+import '../../../engagement/presentation/providers/engagement_provider.dart';
+import '../../../leave/presentation/providers/leave_provider.dart';
+import '../../../notifications/presentation/providers/notifications_provider.dart';
+import '../../../payroll/presentation/screens/my_payslips_screen.dart';
+import '../../../profile/presentation/providers/profile_provider.dart';
+import '../../../requests/presentation/providers/requests_provider.dart';
 import '../../data/datasources/auth_remote_datasource.dart';
 import '../../data/models/user_model.dart';
 import '../../data/repositories/auth_repository_impl.dart';
@@ -53,8 +60,39 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 });
 
 class AuthNotifier extends AsyncNotifier<AuthState> {
+  void _invalidateUserScopedProviders() {
+    ref.invalidate(attendanceDashboardProvider);
+    ref.invalidate(attendanceHistoryProvider);
+    ref.invalidate(leaveProvider);
+    ref.invalidate(overtimeProvider);
+    ref.invalidate(adjustmentProvider);
+    ref.invalidate(notificationsProvider);
+    ref.invalidate(profileProvider);
+    ref.invalidate(announcementsProvider);
+    ref.invalidate(holidaysProvider);
+    ref.invalidate(rulesProvider);
+    ref.invalidate(directoryProvider);
+    ref.invalidate(myPayslipsProvider);
+  }
+
+  Future<void> forceLogoutOnUnauthorized() async {
+    final current = state.asData?.value ?? const AuthState();
+    await ref.read(secureStorageServiceProvider).clearAuthSession();
+    _invalidateUserScopedProviders();
+    if (!current.isAuthenticated) return;
+    state = AsyncData(
+      AuthState(
+        deviceId: current.deviceId,
+        errorFailure: const UnauthorizedFailure(
+          'Your session has expired. Please sign in again.',
+        ),
+      ),
+    );
+  }
+
   @override
   Future<AuthState> build() async {
+    ref.read(dioClientProvider).onUnauthorized = forceLogoutOnUnauthorized;
     final deviceInfo = ref.read(deviceInfoServiceProvider);
     final repo = ref.read(authRepositoryProvider);
 
@@ -67,8 +105,9 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
 
     final meResult = await repo.fetchMe();
     return meResult.fold(
-      (failure) {
+      (failure) async {
         if (failure is UnauthorizedFailure) {
+          await ref.read(secureStorageServiceProvider).clearAuthSession();
           return AuthState(deviceId: deviceId);
         }
         return AuthState(user: cachedUser, deviceId: deviceId);
@@ -94,6 +133,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
         );
       },
       (user) {
+        _invalidateUserScopedProviders();
         state = AsyncData(
           current.copyWith(
             user: user,
@@ -127,12 +167,26 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     state = AsyncData(current.copyWith(user: user));
   }
 
+  Future<bool> setPushAlertsEnabled(bool enabled) async {
+    final current = state.asData?.value ?? const AuthState();
+    final repo = ref.read(authRepositoryProvider);
+    final res = await repo.updatePushPreferences(pushAlertsEnabled: enabled);
+    return res.fold(
+      (_) => false,
+      (updated) {
+        state = AsyncData(current.copyWith(user: updated));
+        return true;
+      },
+    );
+  }
+
   Future<void> logout() async {
     final current = state.asData?.value ?? const AuthState();
     state = AsyncData(current.copyWith(isSubmitting: true));
 
     final repo = ref.read(authRepositoryProvider);
     await repo.logout();
+    _invalidateUserScopedProviders();
 
     state = AsyncData(
       AuthState(deviceId: current.deviceId),

@@ -17,8 +17,8 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       return Right(result);
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to load attendance status. Please try again.'));
     }
   }
 
@@ -28,6 +28,8 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     required double longitude,
     required bool isMocked,
     required bool isFieldWork,
+    String? fieldWorkRemark,
+    String? wifiBssid,
     String? photoPath,
   }) async {
     try {
@@ -36,13 +38,37 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
         longitude: longitude,
         isMocked: isMocked,
         isFieldWork: isFieldWork,
+        fieldWorkRemark: fieldWorkRemark,
+        wifiBssid: wifiBssid,
         photoPath: photoPath,
       );
       return Right(result);
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Check-in could not be completed. Please try again.'));
+    }
+  }
+
+  @override
+  Future<Either<Failure, AttendanceEntity>> qrCheckIn({
+    required String qrToken,
+    double? latitude,
+    double? longitude,
+    String? photoPath,
+  }) async {
+    try {
+      final result = await _remoteDataSource.qrCheckIn(
+        qrToken: qrToken,
+        latitude: latitude,
+        longitude: longitude,
+        photoPath: photoPath,
+      );
+      return Right(result);
+    } on ApiException catch (e) {
+      return Left(e.toFailure());
+    } catch (_) {
+      return const Left(ServerFailure('QR check-in could not be completed. Please try again.'));
     }
   }
 
@@ -61,8 +87,8 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       return Right(result);
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Check-out could not be completed. Please try again.'));
     }
   }
 
@@ -79,8 +105,26 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       return Right(result);
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to load attendance history. Please try again.'));
+    }
+  }
+
+  @override
+  Future<Either<Failure, AttendanceCalendarPayload>> getMonthlyCalendar({
+    required int year,
+    required int month,
+  }) async {
+    try {
+      final result = await _remoteDataSource.getMonthlyCalendar(
+        year: year,
+        month: month,
+      );
+      return Right(result);
+    } on ApiException catch (e) {
+      return Left(e.toFailure());
+    } catch (_) {
+      return const Left(ServerFailure('Unable to load monthly calendar. Please try again.'));
     }
   }
 }

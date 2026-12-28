@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:network_info_plus/network_info_plus.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/providers/core_providers.dart';
+import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/security/location_security_service.dart';
 import '../../../../core/services/offline_attendance_queue_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -30,9 +33,11 @@ class AttendanceDashboardState {
     this.actionError,
     this.actionSuccess,
     this.isFieldWork = false,
+    this.fieldWorkRemark = '',
     this.isLoadingLocation = false,
     this.isSubmitting = false,
     this.hasPendingOfflineCheckIn = false,
+    this.isSubscriptionExpired = false,
   });
 
   final AttendanceEntity? todayAttendance;
@@ -42,9 +47,11 @@ class AttendanceDashboardState {
   final String? actionError;
   final String? actionSuccess;
   final bool isFieldWork;
+  final String fieldWorkRemark;
   final bool isLoadingLocation;
   final bool isSubmitting;
   final bool hasPendingOfflineCheckIn;
+  final bool isSubscriptionExpired;
 
   bool get isFakeGpsDetected => locationReading?.isMocked ?? false;
 
@@ -61,9 +68,11 @@ class AttendanceDashboardState {
     String? actionSuccess,
     bool clearActionSuccess = false,
     bool? isFieldWork,
+    String? fieldWorkRemark,
     bool? isLoadingLocation,
     bool? isSubmitting,
     bool? hasPendingOfflineCheckIn,
+    bool? isSubscriptionExpired,
   }) {
     return AttendanceDashboardState(
       todayAttendance:
@@ -77,10 +86,13 @@ class AttendanceDashboardState {
       actionSuccess:
           clearActionSuccess ? null : (actionSuccess ?? this.actionSuccess),
       isFieldWork: isFieldWork ?? this.isFieldWork,
+      fieldWorkRemark: fieldWorkRemark ?? this.fieldWorkRemark,
       isLoadingLocation: isLoadingLocation ?? this.isLoadingLocation,
       isSubmitting: isSubmitting ?? this.isSubmitting,
       hasPendingOfflineCheckIn:
           hasPendingOfflineCheckIn ?? this.hasPendingOfflineCheckIn,
+      isSubscriptionExpired:
+          isSubscriptionExpired ?? this.isSubscriptionExpired,
     );
   }
 }
@@ -89,28 +101,44 @@ class AttendanceDashboardNotifier
     extends AsyncNotifier<AttendanceDashboardState> {
   @override
   Future<AttendanceDashboardState> build() async {
+    final s = AppStrings.of(ref.read(localeProvider));
     final repo = ref.read(attendanceRepositoryProvider);
     final queue = ref.read(offlineQueueServiceProvider);
     final todayRes = await repo.getTodayAttendance();
 
-    var today = todayRes.fold<AttendanceEntity?>((_) => null, (val) => val);
+    var isSubExpired = false;
+    var today = todayRes.fold<AttendanceEntity?>(
+      (failure) {
+        if (failure is SubscriptionExpiredFailure) {
+          isSubExpired = true;
+        }
+        return null;
+      },
+      (val) => val,
+    );
     var pending = await queue.loadPending();
     String? autoSyncMsg;
 
-    if (today == null && pending != null) {
+    if (today == null && pending != null && !isSubExpired) {
       final syncRes = await repo.checkIn(
         latitude: pending.latitude,
         longitude: pending.longitude,
         isMocked: pending.isMocked,
         isFieldWork: pending.isFieldWork,
+        fieldWorkRemark: pending.fieldWorkRemark,
+        wifiBssid: pending.wifiBssid,
         photoPath: pending.photoPath,
       );
-      syncRes.fold(
-        (_) {},
+      await syncRes.fold<Future<void>>(
+        (failure) async {
+          if (failure is SubscriptionExpiredFailure) {
+            isSubExpired = true;
+          }
+        },
         (attendance) async {
           today = attendance;
           pending = null;
-          autoSyncMsg = 'Offline check-in synced successfully!';
+          autoSyncMsg = s.offlineSyncedSuccess;
           await queue.clearPending();
         },
       );
@@ -123,16 +151,30 @@ class AttendanceDashboardNotifier
       todayAttendance: today,
       hasPendingOfflineCheckIn: pending != null,
       actionSuccess: autoSyncMsg,
+      isSubscriptionExpired: isSubExpired,
     );
     return _fetchLocationIntoState(initial);
+  }
+
+  String _localizeLocationError(LocationSecurityException e, AppStrings s) {
+    if (e.isMocked || e.issue == LocationSecurityIssue.fakeGpsDetected) {
+      return s.fakeGpsBody;
+    }
+    return switch (e.issue) {
+      LocationSecurityIssue.gpsDisabled => s.gpsDisabledError,
+      LocationSecurityIssue.permissionDenied => s.gpsDeniedError,
+      LocationSecurityIssue.permissionDeniedForever => s.gpsPermanentDeniedError,
+      _ => e.message,
+    };
   }
 
   Future<AttendanceDashboardState> _fetchLocationIntoState(
     AttendanceDashboardState base,
   ) async {
     final locationService = ref.read(locationSecurityServiceProvider);
+    final s = AppStrings.of(ref.read(localeProvider));
     final user = ref.read(authProvider).asData?.value.user;
-    final branch = user?.branch;
+    final branch = user?.activeBranch;
 
     try {
       final reading = await locationService.getCurrentLocation();
@@ -154,13 +196,13 @@ class AttendanceDashboardNotifier
       );
     } on LocationSecurityException catch (e) {
       return base.copyWith(
-        locationError: e.message,
+        locationError: _localizeLocationError(e, s),
         clearDistance: true,
         isLoadingLocation: false,
       );
-    } catch (e) {
+    } catch (_) {
       return base.copyWith(
-        locationError: 'Failed to retrieve GPS coordinates.',
+        locationError: s.gpsFetchFailedMsg,
         clearDistance: true,
         isLoadingLocation: false,
       );
@@ -177,15 +219,28 @@ class AttendanceDashboardNotifier
       ),
     );
 
+    await ref.read(authProvider.notifier).refreshProfile();
     final repo = ref.read(attendanceRepositoryProvider);
     final todayRes = await repo.getTodayAttendance();
+    var isSubExpired = current.isSubscriptionExpired;
     final updatedToday = todayRes.fold<AttendanceEntity?>(
-      (_) => current.todayAttendance,
-      (val) => val,
+      (failure) {
+        if (failure is SubscriptionExpiredFailure) {
+          isSubExpired = true;
+        }
+        return current.todayAttendance;
+      },
+      (val) {
+        isSubExpired = false;
+        return val;
+      },
     );
 
     final next = await _fetchLocationIntoState(
-      current.copyWith(todayAttendance: updatedToday),
+      current.copyWith(
+        todayAttendance: updatedToday,
+        isSubscriptionExpired: isSubExpired,
+      ),
     );
     state = AsyncData(next);
   }
@@ -199,7 +254,17 @@ class AttendanceDashboardNotifier
 
   void toggleFieldWork(bool value) {
     final current = state.asData?.value ?? const AttendanceDashboardState();
-    state = AsyncData(current.copyWith(isFieldWork: value));
+    state = AsyncData(
+      current.copyWith(
+        isFieldWork: value,
+        fieldWorkRemark: value ? current.fieldWorkRemark : '',
+      ),
+    );
+  }
+
+  void setFieldWorkRemark(String value) {
+    final current = state.asData?.value ?? const AttendanceDashboardState();
+    state = AsyncData(current.copyWith(fieldWorkRemark: value));
   }
 
   Future<void> checkIn({String? photoPath}) async {
@@ -218,10 +283,11 @@ class AttendanceDashboardNotifier
     try {
       reading = await locationService.getVerifiedLocationOrThrow();
     } on LocationSecurityException catch (e) {
+      final s = AppStrings.of(ref.read(localeProvider));
       state = AsyncData(
         current.copyWith(
           isSubmitting: false,
-          actionError: e.message,
+          actionError: _localizeLocationError(e, s),
           locationReading: e.isMocked
               ? SecureLocationReading(
                   latitude: current.locationReading?.latitude ?? 0,
@@ -235,16 +301,30 @@ class AttendanceDashboardNotifier
       return;
     }
 
+    await ref.read(authProvider.notifier).refreshProfile();
+    final s = AppStrings.of(ref.read(localeProvider));
     final repo = ref.read(attendanceRepositoryProvider);
+    final remark = current.isFieldWork && current.fieldWorkRemark.trim().isNotEmpty
+        ? current.fieldWorkRemark.trim()
+        : null;
+    String? wifiBssid;
+    try {
+      wifiBssid = await NetworkInfo().getWifiBSSID();
+    } catch (_) {
+      wifiBssid = null;
+    }
+
     final result = await repo.checkIn(
       latitude: reading.latitude,
       longitude: reading.longitude,
       isMocked: reading.isMocked,
       isFieldWork: current.isFieldWork,
+      fieldWorkRemark: remark,
+      wifiBssid: wifiBssid,
       photoPath: photoPath,
     );
 
-    result.fold(
+    await result.fold<Future<void>>(
       (failure) async {
         if (failure is NetworkFailure) {
           final queue = ref.read(offlineQueueServiceProvider);
@@ -253,6 +333,8 @@ class AttendanceDashboardNotifier
             longitude: reading.longitude,
             isMocked: reading.isMocked,
             isFieldWork: current.isFieldWork,
+            fieldWorkRemark: remark,
+            wifiBssid: wifiBssid,
             photoPath: photoPath,
           );
           state = AsyncData(
@@ -260,8 +342,7 @@ class AttendanceDashboardNotifier
               isSubmitting: false,
               locationReading: reading,
               hasPendingOfflineCheckIn: true,
-              actionSuccess:
-                  'No internet — Check-in saved offline and will sync when online.',
+              actionSuccess: s.offlineSavedSuccess,
             ),
           );
           return;
@@ -270,7 +351,10 @@ class AttendanceDashboardNotifier
           current.copyWith(
             isSubmitting: false,
             locationReading: reading,
-            actionError: failure.message,
+            isSubscriptionExpired: failure is SubscriptionExpiredFailure,
+            actionError: failure is SubscriptionExpiredFailure
+                ? s.subscriptionExpiredBanner
+                : failure.message,
           ),
         );
       },
@@ -281,8 +365,11 @@ class AttendanceDashboardNotifier
             isSubmitting: false,
             locationReading: reading,
             todayAttendance: attendance,
+            isFieldWork: false,
+            fieldWorkRemark: '',
             hasPendingOfflineCheckIn: false,
-            actionSuccess: 'Checked in successfully!',
+            isSubscriptionExpired: false,
+            actionSuccess: s.checkedInSuccess,
           ),
         );
         ref.invalidate(attendanceHistoryProvider);
@@ -292,6 +379,7 @@ class AttendanceDashboardNotifier
 
   Future<void> syncPendingCheckIn() async {
     final current = state.asData?.value ?? const AttendanceDashboardState();
+    final s = AppStrings.of(ref.read(localeProvider));
     final queue = ref.read(offlineQueueServiceProvider);
     final pending = await queue.loadPending();
     if (pending == null) {
@@ -307,21 +395,27 @@ class AttendanceDashboardNotifier
       ),
     );
 
+    await ref.read(authProvider.notifier).refreshProfile();
     final repo = ref.read(attendanceRepositoryProvider);
     final result = await repo.checkIn(
       latitude: pending.latitude,
       longitude: pending.longitude,
       isMocked: pending.isMocked,
       isFieldWork: pending.isFieldWork,
+      fieldWorkRemark: pending.fieldWorkRemark,
+      wifiBssid: pending.wifiBssid,
       photoPath: pending.photoPath,
     );
 
-    result.fold(
-      (failure) {
+    await result.fold<Future<void>>(
+      (failure) async {
         state = AsyncData(
           current.copyWith(
             isSubmitting: false,
-            actionError: failure.message,
+            isSubscriptionExpired: failure is SubscriptionExpiredFailure,
+            actionError: failure is SubscriptionExpiredFailure
+                ? s.subscriptionExpiredBanner
+                : failure.message,
           ),
         );
       },
@@ -332,7 +426,58 @@ class AttendanceDashboardNotifier
             isSubmitting: false,
             todayAttendance: attendance,
             hasPendingOfflineCheckIn: false,
-            actionSuccess: 'Offline check-in synced successfully!',
+            isSubscriptionExpired: false,
+            actionSuccess: s.offlineSyncedSuccess,
+          ),
+        );
+        ref.invalidate(attendanceHistoryProvider);
+      },
+    );
+  }
+
+  Future<void> qrCheckIn({
+    required String qrToken,
+    String? photoPath,
+  }) async {
+    final current = state.asData?.value ?? const AttendanceDashboardState();
+    final s = AppStrings.of(ref.read(localeProvider));
+    state = AsyncData(
+      current.copyWith(
+        isSubmitting: true,
+        clearActionError: true,
+        clearActionSuccess: true,
+      ),
+    );
+
+    final repo = ref.read(attendanceRepositoryProvider);
+    final result = await repo.qrCheckIn(
+      qrToken: qrToken,
+      latitude: current.locationReading?.latitude,
+      longitude: current.locationReading?.longitude,
+      photoPath: photoPath,
+    );
+
+    await result.fold<Future<void>>(
+      (failure) async {
+        state = AsyncData(
+          current.copyWith(
+            isSubmitting: false,
+            isSubscriptionExpired: failure is SubscriptionExpiredFailure,
+            actionError: failure is SubscriptionExpiredFailure
+                ? s.subscriptionExpiredBanner
+                : failure.message,
+          ),
+        );
+      },
+      (attendance) async {
+        await ref.read(offlineQueueServiceProvider).clearPending();
+        state = AsyncData(
+          current.copyWith(
+            isSubmitting: false,
+            todayAttendance: attendance,
+            hasPendingOfflineCheckIn: false,
+            isSubscriptionExpired: false,
+            actionSuccess: s.qrCheckedInSuccess,
           ),
         );
         ref.invalidate(attendanceHistoryProvider);
@@ -342,6 +487,7 @@ class AttendanceDashboardNotifier
 
   Future<void> checkOut() async {
     final current = state.asData?.value ?? const AttendanceDashboardState();
+    final s = AppStrings.of(ref.read(localeProvider));
     state = AsyncData(
       current.copyWith(
         isSubmitting: true,
@@ -357,11 +503,23 @@ class AttendanceDashboardNotifier
       reading = await locationService.getVerifiedLocationOrThrow();
     } on LocationSecurityException catch (e) {
       state = AsyncData(
-        current.copyWith(isSubmitting: false, actionError: e.message),
+        current.copyWith(
+          isSubmitting: false,
+          actionError: _localizeLocationError(e, s),
+          locationReading: e.isMocked
+              ? SecureLocationReading(
+                  latitude: current.locationReading?.latitude ?? 0,
+                  longitude: current.locationReading?.longitude ?? 0,
+                  accuracyMeters: 0,
+                  isMocked: true,
+                )
+              : current.locationReading,
+        ),
       );
       return;
     }
 
+    await ref.read(authProvider.notifier).refreshProfile();
     final repo = ref.read(attendanceRepositoryProvider);
     final result = await repo.checkOut(
       latitude: reading.latitude,
@@ -375,7 +533,10 @@ class AttendanceDashboardNotifier
           current.copyWith(
             isSubmitting: false,
             locationReading: reading,
-            actionError: failure.message,
+            isSubscriptionExpired: failure is SubscriptionExpiredFailure,
+            actionError: failure is SubscriptionExpiredFailure
+                ? s.subscriptionExpiredBanner
+                : failure.message,
           ),
         );
       },
@@ -385,7 +546,8 @@ class AttendanceDashboardNotifier
             isSubmitting: false,
             locationReading: reading,
             todayAttendance: attendance,
-            actionSuccess: 'Checked out successfully!',
+            isSubscriptionExpired: false,
+            actionSuccess: s.checkedOutSuccess,
           ),
         );
         ref.invalidate(attendanceHistoryProvider);
@@ -403,17 +565,37 @@ class AttendanceHistoryState {
   const AttendanceHistoryState({
     required this.year,
     required this.month,
+    this.periodLabel = '',
+    this.today = '',
     this.records = const [],
+    this.calendarDays = const [],
+    this.summaryPresentDays = 0,
+    this.summaryLateDays = 0,
+    this.summaryAbsentDays = 0,
+    this.summaryLeaveDays = 0,
+    this.summaryTotalHours = 0.0,
     this.errorMessage,
   });
 
   final int year;
   final int month;
+  final String periodLabel;
+  final String today;
   final List<AttendanceEntity> records;
+  final List<AttendanceCalendarDayEntity> calendarDays;
+  final int summaryPresentDays;
+  final int summaryLateDays;
+  final int summaryAbsentDays;
+  final int summaryLeaveDays;
+  final double summaryTotalHours;
   final String? errorMessage;
 
-  int get presentCount => records.where((r) => r.status == 'present').length;
-  int get lateCount => records.where((r) => r.status == 'late').length;
+  int get presentCount =>
+      calendarDays.isNotEmpty ? summaryPresentDays : records.where((r) => r.status == 'present').length;
+  int get lateCount =>
+      calendarDays.isNotEmpty ? summaryLateDays : records.where((r) => r.status == 'late').length;
+  int get absentCount => summaryAbsentDays;
+  int get leaveCount => summaryLeaveDays;
   int get halfDayCount => records.where((r) => r.status == 'half_day').length;
   int get totalWorkMinutes =>
       records.fold<int>(0, (sum, r) => sum + r.workMinutes);
@@ -428,19 +610,36 @@ class AttendanceHistoryNotifier extends AsyncNotifier<AttendanceHistoryState> {
 
   Future<AttendanceHistoryState> _loadMonth(int year, int month) async {
     final repo = ref.read(attendanceRepositoryProvider);
-    final result = await repo.getMonthlyHistory(year: year, month: month);
+    final result = await repo.getMonthlyCalendar(year: year, month: month);
     return result.fold(
       (failure) => AttendanceHistoryState(
         year: year,
         month: month,
         errorMessage: failure.message,
       ),
-      (records) => AttendanceHistoryState(
+      (payload) => AttendanceHistoryState(
         year: year,
         month: month,
-        records: records,
+        periodLabel: payload.periodLabel,
+        today: payload.today,
+        records: payload.records,
+        calendarDays: payload.days,
+        summaryPresentDays: payload.presentDays,
+        summaryLateDays: payload.lateDays,
+        summaryAbsentDays: payload.absentDays,
+        summaryLeaveDays: payload.leaveDays,
+        summaryTotalHours: payload.totalWorkHours,
       ),
     );
+  }
+
+  Future<void> refresh() async {
+    final current = state.asData?.value ??
+        AttendanceHistoryState(
+          year: DateTime.now().year,
+          month: DateTime.now().month,
+        );
+    state = AsyncData(await _loadMonth(current.year, current.month));
   }
 
   Future<void> changeMonth(int delta) async {

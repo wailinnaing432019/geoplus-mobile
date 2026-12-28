@@ -16,8 +16,8 @@ class RequestsRepositoryImpl implements RequestsRepository {
       return Right(await _remoteDataSource.getOvertimeRequests());
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to load overtime requests. Please try again.'));
     }
   }
 
@@ -39,8 +39,8 @@ class RequestsRepositoryImpl implements RequestsRepository {
       );
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to submit overtime request. Please try again.'));
     }
   }
 
@@ -50,8 +50,8 @@ class RequestsRepositoryImpl implements RequestsRepository {
       return Right(await _remoteDataSource.getAdjustments());
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to load adjustment requests. Please try again.'));
     }
   }
 
@@ -73,8 +73,8 @@ class RequestsRepositoryImpl implements RequestsRepository {
       );
     } on ApiException catch (e) {
       return Left(e.toFailure());
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (_) {
+      return const Left(ServerFailure('Unable to submit adjustment request. Please try again.'));
     }
   }
 }
