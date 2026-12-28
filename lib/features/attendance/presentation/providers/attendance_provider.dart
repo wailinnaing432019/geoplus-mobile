@@ -605,7 +605,11 @@ class AttendanceHistoryNotifier extends AsyncNotifier<AttendanceHistoryState> {
   @override
   Future<AttendanceHistoryState> build() async {
     final now = DateTime.now();
-    return _loadMonth(now.year, now.month);
+    final startDay = ref.read(authProvider).asData?.value.user?.company?.payrollCycleStartDay ?? 1;
+    final target = (startDay > 1 && now.day >= startDay)
+        ? DateTime(now.year, now.month + 1, 1)
+        : DateTime(now.year, now.month, 1);
+    return _loadMonth(target.year, target.month);
   }
 
   Future<AttendanceHistoryState> _loadMonth(int year, int month) async {

@@ -46,6 +46,42 @@ class LeaveRepositoryImpl implements LeaveRepository {
   }
 
   @override
+  Future<Either<Failure, LeaveRequestEntity>> updateLeave({
+    required String uuid,
+    required String leaveType,
+    required String startDate,
+    required String endDate,
+    required String reason,
+  }) async {
+    try {
+      final result = await _remoteDataSource.updateLeave(
+        uuid: uuid,
+        leaveType: leaveType,
+        startDate: startDate,
+        endDate: endDate,
+        reason: reason,
+      );
+      return Right(result);
+    } on ApiException catch (e) {
+      return Left(e.toFailure());
+    } catch (_) {
+      return const Left(ServerFailure('Unable to update leave request. Please try again.'));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> cancelLeave({required String uuid}) async {
+    try {
+      await _remoteDataSource.cancelLeave(uuid: uuid);
+      return const Right(null);
+    } on ApiException catch (e) {
+      return Left(e.toFailure());
+    } catch (_) {
+      return const Left(ServerFailure('Unable to cancel leave request. Please try again.'));
+    }
+  }
+
+  @override
   Future<Either<Failure, LeaveBalanceEntity>> getLeaveBalances() async {
     try {
       final result = await _remoteDataSource.getLeaveBalances();

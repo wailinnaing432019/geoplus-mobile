@@ -12,7 +12,10 @@ import '../../domain/entities/leave_request_entity.dart';
 class LeaveScreen extends ConsumerWidget {
   const LeaveScreen({super.key});
 
-  Future<void> _openLeaveForm(BuildContext context) async {
+  Future<void> _openLeaveForm(
+    BuildContext context, {
+    LeaveRequestEntity? existingLeave,
+  }) async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -20,8 +23,42 @@ class LeaveScreen extends ConsumerWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => const _LeaveRequestSheet(),
+      builder: (_) => _LeaveRequestSheet(existingLeave: existingLeave),
     );
+  }
+
+  Future<void> _confirmCancelLeave(
+    BuildContext context,
+    WidgetRef ref,
+    LeaveRequestEntity leave,
+    AppStrings s,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.cancelLeaveConfirmTitle),
+        content: Text(s.cancelLeaveConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(s.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(s.deleteBtn),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final err = await ref.read(leaveProvider.notifier).cancelLeave(leave.uuid);
+    if (err != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err), backgroundColor: AppColors.danger),
+      );
+    }
   }
 
   String _leaveTypeText(
@@ -240,6 +277,63 @@ class LeaveScreen extends ConsumerWidget {
                                   color: Color(0xFF475569),
                                 ),
                               ),
+                              if (canRequest &&
+                                  (leave.status == 'pending' ||
+                                      leave.status == 'pending_manager')) ...[
+                                const SizedBox(height: 10),
+                                const Divider(height: 1),
+                                const SizedBox(height: 6),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    TextButton.icon(
+                                      onPressed: state.isSubmitting
+                                          ? null
+                                          : () => _openLeaveForm(
+                                                context,
+                                                existingLeave: leave,
+                                              ),
+                                      icon: const Icon(
+                                        Icons.edit_outlined,
+                                        size: 16,
+                                        color: AppColors.emerald,
+                                      ),
+                                      label: Text(
+                                        s.editBtn,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.emerald,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    TextButton.icon(
+                                      onPressed: state.isSubmitting
+                                          ? null
+                                          : () => _confirmCancelLeave(
+                                                context,
+                                                ref,
+                                                leave,
+                                                s,
+                                              ),
+                                      icon: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 16,
+                                        color: AppColors.danger,
+                                      ),
+                                      label: Text(
+                                        s.deleteBtn,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.danger,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -432,7 +526,9 @@ class _BalanceBox extends StatelessWidget {
 }
 
 class _LeaveRequestSheet extends ConsumerStatefulWidget {
-  const _LeaveRequestSheet();
+  const _LeaveRequestSheet({this.existingLeave});
+
+  final LeaveRequestEntity? existingLeave;
 
   @override
   ConsumerState<_LeaveRequestSheet> createState() => _LeaveRequestSheetState();
@@ -440,11 +536,25 @@ class _LeaveRequestSheet extends ConsumerStatefulWidget {
 
 class _LeaveRequestSheetState extends ConsumerState<_LeaveRequestSheet> {
   final _formKey = GlobalKey<FormState>();
-  final _reasonController = TextEditingController();
-  String _leaveType = 'casual';
-  DateTime _startDate = DateTime.now();
-  DateTime _endDate = DateTime.now();
+  late final TextEditingController _reasonController;
+  late String _leaveType;
+  late DateTime _startDate;
+  late DateTime _endDate;
   String? _dateError;
+
+  bool get _isEditing => widget.existingLeave != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existingLeave;
+    _reasonController = TextEditingController(text: existing?.reason ?? '');
+    _leaveType = existing?.leaveType ?? 'casual';
+    _startDate = (existing != null ? DateTime.tryParse(existing.startDate) : null) ??
+        DateTime.now();
+    _endDate = (existing != null ? DateTime.tryParse(existing.endDate) : null) ??
+        _startDate;
+  }
 
   @override
   void dispose() {
@@ -492,12 +602,23 @@ class _LeaveRequestSheetState extends ConsumerState<_LeaveRequestSheet> {
         ref.read(leaveProvider).asData?.value ?? const LeaveState();
     final effectiveType = _resolveEffectiveLeaveType(leaveState.leaveTypes);
 
-    final ok = await ref.read(leaveProvider.notifier).submitLeave(
-          leaveType: effectiveType,
-          startDate: fmt.format(_startDate),
-          endDate: fmt.format(_endDate),
-          reason: _reasonController.text.trim(),
-        );
+    final bool ok;
+    if (_isEditing) {
+      ok = await ref.read(leaveProvider.notifier).updateLeave(
+            uuid: widget.existingLeave!.uuid,
+            leaveType: effectiveType,
+            startDate: fmt.format(_startDate),
+            endDate: fmt.format(_endDate),
+            reason: _reasonController.text.trim(),
+          );
+    } else {
+      ok = await ref.read(leaveProvider.notifier).submitLeave(
+            leaveType: effectiveType,
+            startDate: fmt.format(_startDate),
+            endDate: fmt.format(_endDate),
+            reason: _reasonController.text.trim(),
+          );
+    }
 
     if (ok && mounted) {
       Navigator.of(context).pop();
@@ -578,7 +699,7 @@ class _LeaveRequestSheetState extends ConsumerState<_LeaveRequestSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                s.submitLeaveTitle,
+                _isEditing ? s.updateLeaveTitle : s.submitLeaveTitle,
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,

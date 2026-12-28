@@ -433,6 +433,125 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ],
                   ),
                 ),
+                if (user.leaveBalances != null) ...[
+                  const SizedBox(height: 16),
+                  Card(
+                    elevation: 0,
+                    color: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: const BorderSide(color: AppColors.border),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.event_available_outlined,
+                                color: AppColors.emerald,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '${s.leaveBalanceTitle} (${user.leaveBalances!.year})',
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textHeading,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          if (user.leaveBalances!.customBalances.isNotEmpty)
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: user.leaveBalances!.customBalances
+                                  .map(
+                                    (cb) => Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.emeraldLight,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: AppColors.emeraldBorder,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            cb.name,
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.emeraldDeep,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            cb.isPaid
+                                                ? s.leaveRemainingText(
+                                                    cb.remaining,
+                                                    cb.quota,
+                                                  )
+                                                : s.unpaidDaysUsedText(cb.used),
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.emerald,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            )
+                          else
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                _QuotaBadge(
+                                  title: s.casualLeave,
+                                  subtitle: s.leaveRemainingText(
+                                    user.leaveBalances!.casualRemaining,
+                                    user.leaveBalances!.casualQuota,
+                                  ),
+                                ),
+                                _QuotaBadge(
+                                  title: s.medicalLeave,
+                                  subtitle: s.leaveRemainingText(
+                                    user.leaveBalances!.medicalRemaining,
+                                    user.leaveBalances!.medicalQuota,
+                                  ),
+                                ),
+                                if (user.leaveBalances!.unpaidUsed > 0)
+                                  _QuotaBadge(
+                                    title: s.unpaidLeave,
+                                    subtitle: s.unpaidDaysUsedText(
+                                      user.leaveBalances!.unpaidUsed,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Card(
                   elevation: 0,
@@ -710,6 +829,48 @@ class _ProfileTile extends StatelessWidget {
           color: const Color(0xFF1E293B),
           fontFamily: monospace ? 'monospace' : null,
         ),
+      ),
+    );
+  }
+}
+
+class _QuotaBadge extends StatelessWidget {
+  const _QuotaBadge({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.emeraldLight,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.emeraldBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.emeraldDeep,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.emerald,
+            ),
+          ),
+        ],
       ),
     );
   }

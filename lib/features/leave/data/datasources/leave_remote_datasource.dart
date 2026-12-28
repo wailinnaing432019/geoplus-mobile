@@ -41,6 +41,30 @@ class LeaveRemoteDataSource {
     return LeaveRequestModel.fromJson(envelope['data'] as Map<String, dynamic>);
   }
 
+  Future<LeaveRequestModel> updateLeave({
+    required String uuid,
+    required String leaveType,
+    required String startDate,
+    required String endDate,
+    required String reason,
+  }) async {
+    final response = await _dioClient.put(
+      '${ApiEndpoints.leaves}/$uuid',
+      data: {
+        'leave_type': leaveType,
+        'start_date': startDate,
+        'end_date': endDate,
+        'reason': reason,
+      },
+    );
+    final envelope = response.data as Map<String, dynamic>;
+    return LeaveRequestModel.fromJson(envelope['data'] as Map<String, dynamic>);
+  }
+
+  Future<void> cancelLeave({required String uuid}) async {
+    await _dioClient.delete('${ApiEndpoints.leaves}/$uuid');
+  }
+
   Future<LeaveBalanceModel> getLeaveBalances() async {
     final response = await _dioClient.get(ApiEndpoints.leaveBalances);
     final envelope = response.data as Map<String, dynamic>;

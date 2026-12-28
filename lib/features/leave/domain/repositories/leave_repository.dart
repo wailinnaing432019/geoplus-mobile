@@ -16,4 +16,14 @@ abstract interface class LeaveRepository {
     required String endDate,
     required String reason,
   });
+
+  Future<Either<Failure, LeaveRequestEntity>> updateLeave({
+    required String uuid,
+    required String leaveType,
+    required String startDate,
+    required String endDate,
+    required String reason,
+  });
+
+  Future<Either<Failure, void>> cancelLeave({required String uuid});
 }

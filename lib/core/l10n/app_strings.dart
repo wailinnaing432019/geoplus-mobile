@@ -766,4 +766,13 @@ class AppStrings {
       isMy ? 'အက်ပ်ဗားရှင်း စစ်ဆေးရန်' : 'Check for App Updates';
   String get upToDateMsg =>
       isMy ? 'နောက်ဆုံးထွက် ဗားရှင်းကို အသုံးပြုနေပါသည်။' : 'You are running the latest version.';
+  String get editBtn => isMy ? 'ပြင်ဆင်မည်' : 'Edit';
+  String get deleteBtn => isMy ? 'ပယ်ဖျက်မည်' : 'Cancel';
+  String get updateLeaveTitle =>
+      isMy ? 'ခွင့်တိုင်ကြားလွှာ ပြင်ဆင်ရန်' : 'Edit Leave Request';
+  String get cancelLeaveConfirmTitle =>
+      isMy ? 'ခွင့်တောင်းဆိုမှု ပယ်ဖျက်မည်လား?' : 'Cancel Leave Request?';
+  String get cancelLeaveConfirmBody => isMy
+      ? 'စောင့်ဆိုင်းဆဲ ခွင့်တောင်းဆိုမှုကို အပြီးတိုင် ဖျက်သိမ်းပါမည်။'
+      : 'This pending leave request will be permanently removed.';
 }

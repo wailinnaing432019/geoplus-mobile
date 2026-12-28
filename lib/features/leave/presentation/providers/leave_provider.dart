@@ -110,6 +110,68 @@ class LeaveNotifier extends AsyncNotifier<LeaveState> {
       },
     );
   }
+
+  Future<bool> updateLeave({
+    required String uuid,
+    required String leaveType,
+    required String startDate,
+    required String endDate,
+    required String reason,
+  }) async {
+    final current = state.asData?.value ?? const LeaveState();
+    state = AsyncData(current.copyWith(isSubmitting: true, clearError: true));
+
+    final repo = ref.read(leaveRepositoryProvider);
+    final res = await repo.updateLeave(
+      uuid: uuid,
+      leaveType: leaveType,
+      startDate: startDate,
+      endDate: endDate,
+      reason: reason,
+    );
+
+    return res.fold(
+      (failure) {
+        state = AsyncData(
+          current.copyWith(isSubmitting: false, errorMessage: failure.message),
+        );
+        return false;
+      },
+      (updated) {
+        final nextList = current.leaves
+            .map((e) => e.uuid == uuid ? updated : e)
+            .toList();
+        state = AsyncData(
+          current.copyWith(isSubmitting: false, leaves: nextList),
+        );
+        return true;
+      },
+    );
+  }
+
+  Future<String?> cancelLeave(String uuid) async {
+    final current = state.asData?.value ?? const LeaveState();
+    state = AsyncData(current.copyWith(isSubmitting: true, clearError: true));
+
+    final repo = ref.read(leaveRepositoryProvider);
+    final res = await repo.cancelLeave(uuid: uuid);
+
+    return res.fold(
+      (failure) {
+        state = AsyncData(
+          current.copyWith(isSubmitting: false, errorMessage: failure.message),
+        );
+        return failure.message;
+      },
+      (_) {
+        final nextList = current.leaves.where((e) => e.uuid != uuid).toList();
+        state = AsyncData(
+          current.copyWith(isSubmitting: false, leaves: nextList),
+        );
+        return null;
+      },
+    );
+  }
 }
 
 final leaveProvider = AsyncNotifierProvider<LeaveNotifier, LeaveState>(
