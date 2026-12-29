@@ -138,7 +138,7 @@ class PushNotificationService {
     );
 
     await _localNotifications.initialize(
-      settings: const InitializationSettings(
+      const InitializationSettings(
         android: androidSettings,
         iOS: iosSettings,
       ),
@@ -160,10 +160,10 @@ class PushNotificationService {
     if (title == null && body == null) return;
 
     await _localNotifications.show(
-      id: message.hashCode,
-      title: title ?? 'GeoPlus',
-      body: body ?? '',
-      notificationDetails: NotificationDetails(
+      message.hashCode,
+      title ?? 'GeoPlus',
+      body ?? '',
+      NotificationDetails(
         android: AndroidNotificationDetails(
           _geoPlusChannel.id,
           _geoPlusChannel.name,
