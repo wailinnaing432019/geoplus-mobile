@@ -1,9 +1,11 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/constants/app_config.dart';
 import 'core/l10n/app_strings.dart';
 import 'core/providers/locale_provider.dart';
 import 'core/services/app_update_service.dart';
+import 'core/services/push_notification_service.dart';
 import 'core/widgets/update_dialog.dart';
 import 'features/attendance/presentation/screens/attendance_history_screen.dart';
 import 'features/attendance/presentation/screens/attendance_home_screen.dart';
@@ -14,7 +16,11 @@ import 'features/leave/presentation/providers/leave_provider.dart';
 import 'features/leave/presentation/screens/leave_screen.dart';
 import 'features/profile/presentation/screens/profile_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  } catch (_) {}
   runApp(const ProviderScope(child: GeoPlusApp()));
 }
 
@@ -37,6 +43,11 @@ class _GeoPlusAppState extends ConsumerState<GeoPlusApp>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkAppVersion();
+      ref.read(pushNotificationServiceProvider).initialize().then((_) {
+        if (ref.read(authProvider).asData?.value.isAuthenticated == true) {
+          ref.read(pushNotificationServiceProvider).syncTokenWithBackend();
+        }
+      });
     });
   }
 
@@ -88,6 +99,14 @@ class _GeoPlusAppState extends ConsumerState<GeoPlusApp>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<AuthState>>(authProvider, (prev, next) {
+      final wasAuthed = prev?.asData?.value.isAuthenticated ?? false;
+      final isAuthed = next.asData?.value.isAuthenticated ?? false;
+      if (!wasAuthed && isAuthed) {
+        ref.read(pushNotificationServiceProvider).syncTokenWithBackend();
+      }
+    });
+
     final authAsync = ref.watch(authProvider);
     final onboardingAsync = ref.watch(onboardingSeenProvider);
 

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "325703743590",
+    "project_id": "geoplus-a7275",
+    "storage_bucket": "geoplus-a7275.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:325703743590:android:b7436d214c213364e555a7",
+        "android_client_info": {
+          "package_name": "com.geopulse.hr.attendance_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDp86CP5pBVpLZVXWG34B2oZ1RMwTn5QwM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

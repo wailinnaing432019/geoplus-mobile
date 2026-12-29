@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/attendance_entity.dart';
 import '../providers/attendance_provider.dart';
 
@@ -62,6 +63,9 @@ class _AttendanceHistoryScreenState
           final monthLabel = DateFormat(
             'MMMM yyyy',
           ).format(DateTime(state.year, state.month, 1));
+          final startDay =
+              ref.watch(authProvider).asData?.value.user?.company?.payrollCycleStartDay ?? 1;
+          final isCutoffCycle = startDay > 1;
 
           final days = state.calendarDays;
           final selectedDay = days.isEmpty
@@ -103,24 +107,65 @@ class _AttendanceHistoryScreenState
                           child: Column(
                             children: [
                               Text(
-                                monthLabel,
+                                isCutoffCycle ? '$monthLabel Cycle' : monthLabel,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontSize: 16,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.textHeading,
                                 ),
                               ),
-                              if (state.periodLabel.isNotEmpty)
-                                Text(
-                                  state.periodLabel,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.textMuted,
-                                    fontFeatures: [FontFeature.tabularFigures()],
+                              if (state.periodLabel.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isCutoffCycle
+                                        ? const Color(0xFFECFDF5)
+                                        : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: isCutoffCycle
+                                          ? const Color(0xFFA7F3D0)
+                                          : const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.date_range_rounded,
+                                        size: 12,
+                                        color: isCutoffCycle
+                                            ? const Color(0xFF047857)
+                                            : AppColors.textMuted,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          isCutoffCycle
+                                              ? '${state.periodLabel} (Cutoff $startDay)'
+                                              : state.periodLabel,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: isCutoffCycle
+                                                ? const Color(0xFF047857)
+                                                : AppColors.textMuted,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
+                              ],
                             ],
                           ),
                         ),
@@ -226,7 +271,7 @@ class _AttendanceHistoryScreenState
                         ),
                       )
                     : _calendarMode
-                    ? _buildCalendarBody(state, days, selectedDay, selectedRecord, s)
+                    ? _buildCalendarBody(state, days, selectedDay, selectedRecord, s, isCutoffCycle)
                     : _buildListBody(state, s),
               ),
             ],
@@ -242,6 +287,7 @@ class _AttendanceHistoryScreenState
     AttendanceCalendarDayEntity? selectedDay,
     AttendanceEntity? selectedRecord,
     AppStrings s,
+    bool isCutoffCycle,
   ) {
     if (days.isEmpty) {
       return RefreshIndicator(
@@ -317,9 +363,17 @@ class _AttendanceHistoryScreenState
                     final isSelected = selectedDay?.date == day.date;
                     final isToday = day.date == state.today;
                     final style = _dayVisual(day);
-                    final dayNum = day.date.length >= 10
-                        ? int.tryParse(day.date.substring(8, 10)) ?? 0
-                        : 0;
+                    final parsedDate = DateTime.tryParse(day.date);
+                    final dayNum = parsedDate?.day ??
+                        (day.date.length >= 10
+                            ? int.tryParse(day.date.substring(8, 10)) ?? 0
+                            : 0);
+                    final showMonthTag = isCutoffCycle &&
+                        parsedDate != null &&
+                        (idx == leadingBlanks || dayNum == 1);
+                    final dayLabel = showMonthTag
+                        ? DateFormat('MMM d').format(parsedDate)
+                        : '$dayNum';
 
                     return GestureDetector(
                       onTap: () => setState(() => _selectedDate = day.date),
@@ -336,16 +390,22 @@ class _AttendanceHistoryScreenState
                             width: isSelected || isToday ? 1.6 : 1,
                           ),
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              '$dayNum',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: style.textColor,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                dayLabel,
+                                style: TextStyle(
+                                  fontSize: showMonthTag ? 9.5 : 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: style.textColor,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                               ),
                             ),
                             if (style.shortLabel.isNotEmpty)
