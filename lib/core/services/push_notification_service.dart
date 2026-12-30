@@ -44,6 +44,8 @@ class PushNotificationService {
 
   bool _initialized = false;
   bool _firebaseReady = false;
+  String? _lastToken;
+  Completer<String?>? _tokenCompleter;
   StreamSubscription<RemoteMessage>? _onMessageSub;
   StreamSubscription<RemoteMessage>? _onOpenedSub;
   StreamSubscription<String>? _onTokenRefreshSub;
@@ -96,20 +98,44 @@ class PushNotificationService {
     }
 
     _onTokenRefreshSub = messaging.onRegistered.listen((token) {
+      _lastToken = token;
+      if (_tokenCompleter != null && !_tokenCompleter!.isCompleted) {
+        _tokenCompleter!.complete(token);
+      }
       _sendTokenToBackend(token);
     });
   }
 
-  Future<void> syncTokenWithBackend() async {
+  Future<String?> syncTokenWithBackend() async {
     if (!_firebaseReady) {
       await initialize();
     }
-    if (!_firebaseReady) return;
+    if (!_firebaseReady) {
+      return 'Firebase is not initialized (check google-services.json & Play Services).';
+    }
 
     try {
-      await FirebaseMessaging.instance.register();
+      // ignore: deprecated_member_use
+      String? token = await FirebaseMessaging.instance.getToken();
+
+      if (token == null || token.isEmpty) {
+        _tokenCompleter = Completer<String?>();
+        await FirebaseMessaging.instance.register();
+        token = await _tokenCompleter!.future.timeout(
+          const Duration(seconds: 4),
+          onTimeout: () => _lastToken,
+        );
+      }
+
+      if (token != null && token.isNotEmpty) {
+        _lastToken = token;
+        await _sendTokenToBackend(token);
+        return null;
+      }
+      return 'Device did not return an FCM token (check Google Play Services & internet).';
     } catch (e) {
       debugPrint('Failed to register FCM token: $e');
+      return 'FCM token error: $e';
     }
   }
 

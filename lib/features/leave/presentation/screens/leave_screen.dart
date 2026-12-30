@@ -758,6 +758,7 @@ class _LeaveRequestSheetState extends ConsumerState<_LeaveRequestSheet> {
               TextFormField(
                 controller: _reasonController,
                 maxLines: 3,
+                maxLength: 1000,
                 decoration: InputDecoration(
                   labelText: s.reasonLabel,
                   border: const OutlineInputBorder(),

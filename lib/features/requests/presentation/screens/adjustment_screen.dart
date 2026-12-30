@@ -404,6 +404,7 @@ class _AdjustmentFormSheetState extends ConsumerState<_AdjustmentFormSheet> {
               TextFormField(
                 controller: _reasonCtrl,
                 maxLines: 3,
+                maxLength: 1000,
                 decoration: InputDecoration(
                   labelText: s.reasonLabel,
                   border: const OutlineInputBorder(),

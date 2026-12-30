@@ -973,6 +973,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
               ],
               TextFormField(
                 controller: _nameCtrl,
+                maxLength: 255,
                 decoration: InputDecoration(
                   labelText: s.fullNameLabel,
                   border: const OutlineInputBorder(),
@@ -984,6 +985,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
               TextFormField(
                 controller: _phoneCtrl,
                 keyboardType: TextInputType.phone,
+                maxLength: 50,
                 decoration: InputDecoration(
                   labelText: s.phoneLabel,
                   border: const OutlineInputBorder(),

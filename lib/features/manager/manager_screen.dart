@@ -131,7 +131,7 @@ class _ManagerInboxScreenState extends ConsumerState<ManagerInboxScreen>
     required AppStrings s,
   }) async {
     String? rejectionNote;
-    if (!approve && kind != 'leaves') {
+    if (!approve) {
       rejectionNote = await _askRejectionNote(s);
       if (rejectionNote == null) return;
     }
@@ -192,6 +192,7 @@ class _ManagerInboxScreenState extends ConsumerState<ManagerInboxScreen>
         content: TextField(
           controller: controller,
           maxLines: 2,
+          maxLength: 500,
           decoration: InputDecoration(
             hintText: s.optionalNoteHint,
             border: const OutlineInputBorder(),

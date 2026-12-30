@@ -1,8 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/providers/core_providers.dart';
 import '../../../../core/providers/locale_provider.dart';
+import '../../../../core/services/push_notification_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../providers/notifications_provider.dart';
 
@@ -41,6 +44,79 @@ class NotificationsSheet extends ConsumerWidget {
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF0F172A),
                       ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Test Push Notification',
+                    onPressed: () async {
+                      String title = 'Test Push';
+                      String body = '';
+                      bool isSuccess = false;
+                      try {
+                        final syncErr = await ref
+                            .read(pushNotificationServiceProvider)
+                            .syncTokenWithBackend();
+                        if (syncErr != null) {
+                          title = 'Device Token Error';
+                          body = syncErr;
+                        } else {
+                          final res = await ref
+                              .read(dioClientProvider)
+                              .post('/notifications/test-push');
+                          isSuccess = true;
+                          title = 'Push Sent';
+                          body = res.data?['message']?.toString() ??
+                              'Test push dispatched!';
+                        }
+                      } on DioException catch (e) {
+                        final data = e.response?.data;
+                        title = 'Push Failed (${e.response?.statusCode ?? 'Error'})';
+                        if (data is Map) {
+                          final msg = data['message']?.toString() ?? 'Request failed';
+                          final errors = data['errors'];
+                          body = errors is Map
+                              ? '$msg\n\nhas_fcm_token: ${errors['has_fcm_token']}\npush_alerts_enabled: ${errors['push_alerts_enabled']}\nproject_id_configured: ${errors['project_id_configured']}\ncredentials_configured: ${errors['credentials_configured']}'
+                              : msg;
+                        } else {
+                          body = e.message ?? 'Test push failed';
+                        }
+                      } catch (e) {
+                        title = 'Push Error';
+                        body = e.toString();
+                      }
+
+                      if (!context.mounted) return;
+                      await showDialog<void>(
+                        context: context,
+                        builder: (dCtx) => AlertDialog(
+                          title: Row(
+                            children: [
+                              Icon(
+                                isSuccess
+                                    ? Icons.check_circle_rounded
+                                    : Icons.error_outline_rounded,
+                                color: isSuccess
+                                    ? const Color(0xFF059669)
+                                    : const Color(0xFFDC2626),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text(title)),
+                            ],
+                          ),
+                          content: Text(body),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(dCtx).pop(),
+                              child: const Text('OK'),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                    icon: const Icon(
+                      Icons.send_to_mobile_rounded,
+                      color: Color(0xFF059669),
+                      size: 20,
                     ),
                   ),
                   TextButton(
