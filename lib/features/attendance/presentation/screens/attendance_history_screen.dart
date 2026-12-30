@@ -565,7 +565,7 @@ class _AttendanceHistoryScreenState
                 child: Text(
                   '${s.checkInTimeLabel}: ${DateFormat('HH:mm').format(item.checkInTime.toLocal())}'
                   '  •  ${s.checkOutTimeLabel}: ${item.checkOutTime != null ? DateFormat('HH:mm').format(item.checkOutTime!.toLocal()) : '—'}'
-                  '  •  ${item.workMinutes}m',
+                  '  •  ${s.formatWorkDuration(item.workMinutes)}',
                   style: const TextStyle(fontSize: 12.5),
                 ),
               ),
@@ -892,7 +892,7 @@ class _DayDetailCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${day.workHours}h (${day.workMinutes}m)',
+                          s.formatWorkDuration(day.workMinutes),
                           style: const TextStyle(
                             fontFamily: 'monospace',
                             fontSize: 12.5,

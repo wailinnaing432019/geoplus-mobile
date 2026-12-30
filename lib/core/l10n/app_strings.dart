@@ -131,8 +131,17 @@ class AppStrings {
   String get checkOutTimeLabel => isMy ? 'ရုံးဆင်းချိန်' : 'Check-Out';
   String get checkOutPending =>
       isMy ? 'ရုံးဆင်းမှတ်တမ်း မသွင်းရသေးပါ' : 'Pending';
+  String formatWorkDuration(int mins) {
+    if (mins <= 0) return isMy ? '0 မိနစ်' : '0m';
+    final h = mins ~/ 60;
+    final m = mins % 60;
+    if (h == 0) return isMy ? '$m မိနစ်' : '${m}m';
+    if (m == 0) return isMy ? '$h နာရီ' : '${h}h';
+    return isMy ? '$h နာရီ $m မိနစ်' : '${h}h ${m}m';
+  }
+
   String workedMinutesText(int mins) =>
-      isMy ? 'အလုပ်ချိန် $mins မိနစ်' : 'Worked $mins mins';
+      isMy ? 'အလုပ်ချိန် ${formatWorkDuration(mins)}' : 'Worked ${formatWorkDuration(mins)}';
   String lateMinutesText(int mins) =>
       isMy ? '($mins မိနစ် နောက်ကျ)' : '(${mins}m late)';
 
