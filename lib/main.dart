@@ -100,9 +100,9 @@ class _GeoPlusAppState extends ConsumerState<GeoPlusApp>
   @override
   Widget build(BuildContext context) {
     ref.listen<AsyncValue<AuthState>>(authProvider, (prev, next) {
-      final wasAuthed = prev?.asData?.value.isAuthenticated ?? false;
-      final isAuthed = next.asData?.value.isAuthenticated ?? false;
-      if (!wasAuthed && isAuthed) {
+      final prevUser = prev?.asData?.value.user;
+      final nextUser = next.asData?.value.user;
+      if (nextUser != null && prevUser?.uuid != nextUser.uuid) {
         ref.read(pushNotificationServiceProvider).syncTokenWithBackend();
       }
     });
@@ -136,8 +136,9 @@ class _GeoPlusAppState extends ConsumerState<GeoPlusApp>
     return authAsync.when(
       loading: () => const _BrandedSplashScreen(),
       error: (_, _) => const LoginScreen(),
-      data: (state) =>
-          state.isAuthenticated ? const MainShellScreen() : const LoginScreen(),
+      data: (state) => state.isAuthenticated && state.user != null
+          ? MainShellScreen(key: ValueKey(state.user!.uuid))
+          : const LoginScreen(),
     );
   }
 }

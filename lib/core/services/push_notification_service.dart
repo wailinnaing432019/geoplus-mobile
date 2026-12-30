@@ -28,10 +28,12 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 }
 
 final pushNotificationServiceProvider = Provider<PushNotificationService>((ref) {
-  return PushNotificationService(
+  final service = PushNotificationService(
     ref,
     ref.watch(dioClientProvider),
   );
+  ref.onDispose(service.dispose);
+  return service;
 });
 
 class PushNotificationService {
@@ -42,7 +44,7 @@ class PushNotificationService {
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
-  bool _initialized = false;
+  Future<void>? _initFuture;
   bool _firebaseReady = false;
   String? _lastToken;
   Completer<String?>? _tokenCompleter;
@@ -50,10 +52,11 @@ class PushNotificationService {
   StreamSubscription<RemoteMessage>? _onOpenedSub;
   StreamSubscription<String>? _onTokenRefreshSub;
 
-  Future<void> initialize() async {
-    if (_initialized) return;
-    _initialized = true;
+  Future<void> initialize() {
+    return _initFuture ??= _performInitialize();
+  }
 
+  Future<void> _performInitialize() async {
     try {
       await _initLocalNotifications();
     } catch (e) {
@@ -83,11 +86,13 @@ class PushNotificationService {
       sound: true,
     );
 
+    await _onMessageSub?.cancel();
     _onMessageSub = FirebaseMessaging.onMessage.listen((message) {
       _showForegroundNotification(message);
       _ref.invalidate(notificationsProvider);
     });
 
+    await _onOpenedSub?.cancel();
     _onOpenedSub = FirebaseMessaging.onMessageOpenedApp.listen((_) {
       _ref.invalidate(notificationsProvider);
     });
@@ -97,6 +102,7 @@ class PushNotificationService {
       _ref.invalidate(notificationsProvider);
     }
 
+    await _onTokenRefreshSub?.cancel();
     _onTokenRefreshSub = messaging.onRegistered.listen((token) {
       _lastToken = token;
       if (_tokenCompleter != null && !_tokenCompleter!.isCompleted) {
@@ -139,8 +145,26 @@ class PushNotificationService {
     }
   }
 
+  Future<void> clearSession() async {
+    _lastToken = null;
+    if (_tokenCompleter != null && !_tokenCompleter!.isCompleted) {
+      _tokenCompleter!.complete(null);
+    }
+    _tokenCompleter = null;
+    try {
+      await _localNotifications.cancelAll();
+    } catch (_) {}
+    if (_firebaseReady) {
+      try {
+        await FirebaseMessaging.instance.unregister();
+      } catch (_) {}
+    }
+  }
+
   Future<void> _sendTokenToBackend(String token) async {
     try {
+      final authToken = await _ref.read(secureStorageServiceProvider).getToken();
+      if (authToken == null || authToken.isEmpty) return;
       final platform = !kIsWeb && Platform.isIOS ? 'ios' : 'android';
       await _dioClient.put(
         '/me/push-token',

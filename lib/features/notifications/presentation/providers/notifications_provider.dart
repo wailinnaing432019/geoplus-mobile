@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/core_providers.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/datasources/notifications_remote_datasource.dart';
 import '../../domain/entities/app_notification_entity.dart';
 
@@ -20,6 +21,13 @@ class NotificationsState {
 class NotificationsNotifier extends AsyncNotifier<NotificationsState> {
   @override
   Future<NotificationsState> build() async {
+    final userUuid = ref.watch(
+      authProvider.select((asyncAuth) => asyncAuth.asData?.value.user?.uuid),
+    );
+    if (userUuid == null) {
+      return const NotificationsState();
+    }
+
     final ds = ref.read(notificationsDataSourceProvider);
     try {
       final res = await ds.fetchNotifications();
@@ -30,6 +38,7 @@ class NotificationsNotifier extends AsyncNotifier<NotificationsState> {
   }
 
   Future<void> refresh() async {
+    if (ref.read(authProvider).asData?.value.isAuthenticated != true) return;
     final ds = ref.read(notificationsDataSourceProvider);
     try {
       final res = await ds.fetchNotifications();

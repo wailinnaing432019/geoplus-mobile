@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/providers/core_providers.dart';
+import '../../../../core/services/push_notification_service.dart';
 import '../../../attendance/presentation/providers/attendance_provider.dart';
 import '../../../engagement/presentation/providers/engagement_provider.dart';
 import '../../../leave/presentation/providers/leave_provider.dart';
 import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../../../payroll/presentation/screens/my_payslips_screen.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
+import '../../../profile/presentation/screens/my_documents_screen.dart';
 import '../../../requests/presentation/providers/requests_provider.dart';
 import '../../data/datasources/auth_remote_datasource.dart';
 import '../../data/models/user_model.dart';
@@ -68,6 +70,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     ref.invalidate(adjustmentProvider);
     ref.invalidate(notificationsProvider);
     ref.invalidate(profileProvider);
+    ref.invalidate(myDocumentsProvider);
     ref.invalidate(announcementsProvider);
     ref.invalidate(holidaysProvider);
     ref.invalidate(rulesProvider);
@@ -78,16 +81,18 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   Future<void> forceLogoutOnUnauthorized() async {
     final current = state.asData?.value ?? const AuthState();
     await ref.read(secureStorageServiceProvider).clearAuthSession();
-    _invalidateUserScopedProviders();
-    if (!current.isAuthenticated) return;
-    state = AsyncData(
-      AuthState(
-        deviceId: current.deviceId,
-        errorFailure: const UnauthorizedFailure(
-          'Your session has expired. Please sign in again.',
+    await ref.read(pushNotificationServiceProvider).clearSession();
+    if (current.isAuthenticated) {
+      state = AsyncData(
+        AuthState(
+          deviceId: current.deviceId,
+          errorFailure: const UnauthorizedFailure(
+            'Your session has expired. Please sign in again.',
+          ),
         ),
-      ),
-    );
+      );
+    }
+    _invalidateUserScopedProviders();
   }
 
   @override
@@ -186,11 +191,12 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
 
     final repo = ref.read(authRepositoryProvider);
     await repo.logout();
-    _invalidateUserScopedProviders();
+    await ref.read(pushNotificationServiceProvider).clearSession();
 
     state = AsyncData(
       AuthState(deviceId: current.deviceId),
     );
+    _invalidateUserScopedProviders();
   }
 }
 
