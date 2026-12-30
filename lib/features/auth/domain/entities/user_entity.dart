@@ -85,6 +85,8 @@ class UserEntity {
     this.department,
     this.position,
     this.phone,
+    this.nrcNumber,
+    this.profileCompletedAt,
     this.avatarUrl,
     this.deviceId,
     this.joinedAt,
@@ -108,6 +110,8 @@ class UserEntity {
   final String name;
   final String email;
   final String? phone;
+  final String? nrcNumber;
+  final String? profileCompletedAt;
   final String? avatarUrl;
   final String role;
   final String? deviceId;
@@ -126,6 +130,10 @@ class UserEntity {
   final ShiftEntity? shift;
 
   bool get isManager => role == 'manager' || role == 'company_admin';
+
+  bool get needsOnboarding =>
+      profileCompletedAt == null &&
+      (company?.onboardingFields.values.any((v) => v != 'hidden') ?? false);
 
   BranchEntity? get activeBranch => todaySchedule?.effectiveBranch ?? branch;
 }

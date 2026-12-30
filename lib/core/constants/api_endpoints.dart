@@ -32,6 +32,8 @@ class ApiEndpoints {
   static const String employeeDirectory = '/employees/directory';
   static const String myPayslips = '/my-payslips';
   static const String myDocuments = '/my-documents';
+  static const String nrcTownships = '/nrc-townships';
+  static const String meOnboarding = '/me/onboarding';
   static const String managerOverview = '/manager/overview';
   static const String managerTeamAttendance = '/manager/team-attendance';
   static const String managerRequests = '/manager/requests';

@@ -15,6 +15,7 @@ import '../../../engagement/presentation/screens/holidays_screen.dart';
 import '../../../manager/manager_screen.dart';
 import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../../../notifications/presentation/screens/notifications_sheet.dart';
+import '../../../onboarding/presentation/screens/onboarding_screen.dart';
 import '../../../payroll/presentation/screens/my_payslips_screen.dart';
 import '../../../requests/presentation/screens/adjustment_screen.dart';
 import '../../../requests/presentation/screens/overtime_screen.dart';
@@ -272,6 +273,9 @@ class AttendanceHomeScreen extends ConsumerWidget {
           final companySubExpired = state.isSubscriptionExpired ||
               user?.company?.status == 'expired' ||
               user?.company?.status == 'suspended';
+          final needsOnboarding = user?.needsOnboarding ?? false;
+          final onboardingMandatory = needsOnboarding &&
+              (user?.company?.onboardingMandatoryBeforeCheckin ?? false);
 
           final canBaseAction = !isNotEmployed &&
               !isAccountInactive &&
@@ -280,9 +284,10 @@ class AttendanceHomeScreen extends ConsumerWidget {
               !companySubExpired;
 
           final canCheckIn =
-              today == null && canBaseAction && !isBlockedByGeofence;
+              today == null && canBaseAction && !isBlockedByGeofence && !onboardingMandatory;
           final canQrCheckIn = today == null &&
               canBaseAction &&
+              !onboardingMandatory &&
               (branch?.kioskQrEnabled ?? true) &&
               (user?.company?.hasFeature('kiosk_qr_enabled', fallback: true) ??
                   true);
@@ -306,6 +311,65 @@ class AttendanceHomeScreen extends ConsumerWidget {
                   shift: user?.shift,
                   todaySchedule: user?.todaySchedule,
                 ),
+                if (needsOnboarding) ...[
+                  const SizedBox(height: 12),
+                  InkWell(
+                    onTap: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const OnboardingScreen()),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: onboardingMandatory
+                            ? const Color(0xFFFFFBEB)
+                            : const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: onboardingMandatory
+                              ? const Color(0xFFFDE68A)
+                              : const Color(0xFFA7F3D0),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.badge_outlined,
+                            color: onboardingMandatory
+                                ? const Color(0xFFD97706)
+                                : AppColors.emerald,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  onboardingMandatory
+                                      ? 'Complete Your Profile (Required)'
+                                      : 'Complete Your Profile',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textHeading,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                const Text(
+                                  'Tap to fill in your Myanmar NRC & personal details.',
+                                  style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 if (companySubExpired) ...[
                   const SizedBox(height: 12),
                   _StatusBanner(

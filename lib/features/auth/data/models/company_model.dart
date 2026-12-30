@@ -10,6 +10,8 @@ class CompanyModel extends CompanyEntity {
     super.trialEndsAt,
     super.payrollCycleStartDay = 1,
     super.planFeatures = const {},
+    super.onboardingFields = const {},
+    super.onboardingMandatoryBeforeCheckin = false,
   });
 
   factory CompanyModel.fromJson(Map<String, dynamic> json) {
@@ -19,6 +21,16 @@ class CompanyModel extends CompanyEntity {
       for (final entry in rawFeatures.entries) {
         if (entry.value is bool) {
           parsedFeatures[entry.key] = entry.value as bool;
+        }
+      }
+    }
+
+    final rawOnboarding = json['onboarding_fields'];
+    final parsedOnboarding = <String, String>{};
+    if (rawOnboarding is Map<String, dynamic>) {
+      for (final entry in rawOnboarding.entries) {
+        if (entry.value != null) {
+          parsedOnboarding[entry.key] = entry.value.toString();
         }
       }
     }
@@ -35,6 +47,9 @@ class CompanyModel extends CompanyEntity {
       payrollCycleStartDay:
           (json['payroll_cycle_start_day'] as num?)?.toInt() ?? 1,
       planFeatures: parsedFeatures,
+      onboardingFields: parsedOnboarding,
+      onboardingMandatoryBeforeCheckin:
+          (json['onboarding_mandatory_before_checkin'] as bool?) ?? false,
     );
   }
 
@@ -48,6 +63,8 @@ class CompanyModel extends CompanyEntity {
       'trial_ends_at': trialEndsAt?.toIso8601String(),
       'payroll_cycle_start_day': payrollCycleStartDay,
       'plan_features': planFeatures,
+      'onboarding_fields': onboardingFields,
+      'onboarding_mandatory_before_checkin': onboardingMandatoryBeforeCheckin,
     };
   }
 }

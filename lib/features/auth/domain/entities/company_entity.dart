@@ -8,6 +8,8 @@ class CompanyEntity {
     this.trialEndsAt,
     this.payrollCycleStartDay = 1,
     this.planFeatures = const {},
+    this.onboardingFields = const {},
+    this.onboardingMandatoryBeforeCheckin = false,
   });
 
   final String uuid;
@@ -18,6 +20,8 @@ class CompanyEntity {
   final DateTime? trialEndsAt;
   final int payrollCycleStartDay;
   final Map<String, bool> planFeatures;
+  final Map<String, String> onboardingFields;
+  final bool onboardingMandatoryBeforeCheckin;
 
   bool hasFeature(String key, {bool fallback = false}) {
     return planFeatures[key] ?? fallback;
